@@ -34,3 +34,10 @@ coverage
 
 # Vitest
 __screenshots__/
+
+
+# 个人脚本与快捷方式
+*.bat
+*.lnk
+
+

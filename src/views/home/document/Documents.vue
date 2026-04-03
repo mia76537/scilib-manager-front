@@ -18,7 +18,7 @@ const loadData = async () => {
   loading.value = true
   try {
     const res = await searchPapers(searchQuery.value)
-    tableData.value = res
+    tableData.value = res.data
   } catch (error) {
     ElMessage.error('获取文献列表失败')
   } finally {
