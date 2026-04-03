@@ -1,0 +1,500 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import 'element-plus/dist/index.css'
+import { User, Search, Document } from '@element-plus/icons-vue'
+import { createRequest } from '@/api/citationRequest'
+
+// 1. 定义收录/引用/指标的类型
+interface Criteria {
+  // 数据库收录情况
+  ssciIdx: boolean
+  scieIdx: boolean
+  ahciIdx: boolean
+  cpcisIdx: boolean
+  cpciSshIdx: boolean
+  eiCompendexIdx: boolean
+  cnkiIdx: boolean
+  // 引用情况
+  wosCits: boolean
+  ssciCits: boolean
+  scieCits: boolean
+  cnkiCits: boolean
+  // 引文情况
+  wosRefs: boolean
+  ssciRefs: boolean
+  scieRefs: boolean
+  cnkiRefs: boolean
+  // 他引情况
+  woscNsc: boolean
+  ssciNsc: boolean
+  scieNsc: boolean
+  cnkiNsc: boolean
+  // 其他拓展
+  esiHotTopics: boolean
+  esiHighlyCited: boolean
+  casJournalRanking: boolean
+  jreJournalRanking: boolean
+  jreImpactFactor: boolean
+  cscdJournalSource: boolean
+  cssciJournalSource: boolean
+  cssciExtendedSource: boolean
+  pekingUniversityCoreJournals: boolean
+}
+
+// 2. 定义学术条目类型
+interface PublicationItem {
+  authors: string
+  title: string
+  sourcePublications: string
+  publicationYear: string
+  volume: string
+  issue: string
+  page: string
+  accessionNumber: string
+  remark: string
+}
+
+// 3. 定义表单整体结构
+interface FormData {
+  criteria: Criteria
+  items: PublicationItem[]
+}
+
+// 4. 初始化响应式数据
+const loading = ref(false)
+const formData = reactive<FormData>({
+  criteria: {
+    ssciIdx: false,
+    scieIdx: false,
+    ahciIdx: false,
+    cpcisIdx: false,
+    cpciSshIdx: false,
+    eiCompendexIdx: false,
+    cnkiIdx: false,
+    wosCits: false,
+    ssciCits: false,
+    scieCits: false,
+    cnkiCits: false,
+    wosRefs: false,
+    ssciRefs: false,
+    scieRefs: false,
+    cnkiRefs: false,
+    woscNsc: false,
+    ssciNsc: false,
+    scieNsc: false,
+    cnkiNsc: false,
+    esiHotTopics: false,
+    esiHighlyCited: false,
+    casJournalRanking: false,
+    jreJournalRanking: false,
+    jreImpactFactor: false,
+    cscdJournalSource: false,
+    cssciJournalSource: false,
+    cssciExtendedSource: false,
+    pekingUniversityCoreJournals: false,
+  },
+  items: [
+    {
+      authors: '',
+      title: '',
+      sourcePublications: '',
+      publicationYear: '',
+      volume: '',
+      issue: '',
+      page: '',
+      accessionNumber: '',
+      remark: '',
+    },
+  ],
+})
+
+// 5. 映射表（使用 Record 类型定义）
+const labels: Record<keyof Criteria, string> = {
+  ssciIdx: 'SSCI 收录',
+  scieIdx: 'SCIE 收录',
+  ahciIdx: 'A&HCI 收录',
+  cpcisIdx: 'CPCI-S 收录',
+  cpciSshIdx: 'CPCI-SSH 收录',
+  eiCompendexIdx: 'EI 收录',
+  cnkiIdx: '知网收录',
+  wosCits: 'WOS 引用',
+  ssciCits: 'SSCI 引用',
+  scieCits: 'SCIE 引用',
+  cnkiCits: '知网引用',
+  wosRefs: 'WOS 引文',
+  ssciRefs: 'SSCI 引文',
+  scieRefs: 'SCIE 引文',
+  cnkiRefs: '知网引文',
+  woscNsc: 'WOS 他引',
+  ssciNsc: 'SSCI 他引',
+  scieNsc: 'SCIE 他引',
+  cnkiNsc: '知网他引',
+  esiHotTopics: 'ESI 热点论文',
+  esiHighlyCited: 'ESI 高被引',
+  casJournalRanking: '中科院分区',
+  jreJournalRanking: 'JCR 分区',
+  jreImpactFactor: 'JCR 影响因子',
+  cscdJournalSource: 'CSCD 期刊来源',
+  cssciJournalSource: 'CSSCI 期刊来源',
+  cssciExtendedSource: 'CSSCI 扩展',
+  pekingUniversityCoreJournals: '北大核心',
+}
+
+const formatLabel = (key: keyof Criteria): string => labels[key] || key
+
+const addItem = (): void => {
+  formData.items.push({
+    authors: '',
+    title: '',
+    sourcePublications: '',
+    publicationYear: '',
+    volume: '',
+    issue: '',
+    page: '',
+    accessionNumber: '',
+    remark: '',
+  })
+}
+
+const removeItem = (index: number): void => {
+  formData.items.splice(index, 1)
+}
+
+const resetForm = (): void => {
+  ElMessageBox.confirm('确定要清空所有已填写的内容吗？', '提示', { type: 'warning' })
+    .then(() => location.reload())
+    .catch(() => {}) // 添加 catch 防止报错
+}
+
+const submitForm = async () => {
+  // 1. 基础校验：至少有一条论文标题
+  const hasTitle = formData.items.some((item) => item.title.trim())
+  if (!hasTitle) {
+    ElMessage.warning('请至少填写一条论文标题')
+    return
+  }
+
+  try {
+    loading.value = true // 开启加载动画
+
+    // 2. 调用对齐后的 API
+    // 注意：formData 结构需与后端 CreateCitationRequestDTO 对应
+    const res = await createRequest(formData)
+
+    // 3. 处理返回结果 (假设后端返回 Result 结构)
+    if (res.code === 200) {
+      ElMessage.success({
+        message: '科研成果提交成功！',
+        type: 'success',
+      })
+
+      // 提交成功后的操作：如重置表单或跳转
+      setTimeout(() => {
+        location.reload()
+      }, 1500)
+    }
+  } catch (error: any) {
+    console.error('Submit Error:', error)
+  } finally {
+    loading.value = false // 关闭加载动画
+  }
+}
+</script>
+
+<template>
+  <div class="form-container">
+    <div class="glass-header"></div>
+    <h1>查收查引申请</h1>
+
+    <el-card class="main-card">
+      <el-form :model="formData" label-width="120px" label-position="top">
+        <section class="form-section">
+          <div class="section-title">
+            <el-icon><User /></el-icon> 基本信息
+          </div>
+          <el-row :gutter="20"> </el-row>
+        </section>
+
+        <section class="form-section">
+          <div class="section-title">
+            <el-icon><Search /></el-icon> 检索标准 (Criteria)
+          </div>
+          <div class="criteria-wrapper">
+            <div class="criteria-grid">
+              <el-checkbox
+                v-for="(val, key) in formData.criteria"
+                :key="key"
+                v-model="formData.criteria[key]"
+                border
+                class="criteria-item"
+              >
+                {{ formatLabel(key) }}
+              </el-checkbox>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-title">
+            <el-icon><Document /></el-icon> 论文条目 (Items)
+            <span class="item-count">共 {{ formData.items.length }} 篇</span>
+          </div>
+
+          <transition-group name="list">
+            <div v-for="(item, index) in formData.items" :key="index" class="item-card">
+              <div class="item-header">
+                <span class="item-index">#{{ index + 1 }}</span>
+                <el-button
+                  type="danger"
+                  link
+                  icon="Delete"
+                  @click="removeItem(index)"
+                  :disabled="formData.items.length === 1"
+                  >删除该条目</el-button
+                >
+              </div>
+
+              <el-row :gutter="24">
+                <el-col :span="24">
+                  <el-form-item label="论文标题">
+                    <el-input v-model="item.title" placeholder="Full Title of the Paper" />
+                  </el-form-item>
+                </el-col>
+                <el-col :xs="24" :sm="12">
+                  <el-form-item label="作者">
+                    <el-input v-model="item.authors" placeholder="多个作者用逗号分隔" />
+                  </el-form-item>
+                </el-col>
+                <el-col :xs="24" :sm="12">
+                  <el-form-item label="发表刊物">
+                    <el-input v-model="item.sourcePublications" />
+                  </el-form-item>
+                </el-col>
+                <el-col :xs="12" :sm="6">
+                  <el-form-item label="发表年份">
+                    <el-input v-model="item.publicationYear" placeholder="YYYY" />
+                  </el-form-item>
+                </el-col>
+                <el-col :xs="12" :sm="6">
+                  <el-form-item label="卷 (Vol)">
+                    <el-input v-model="item.volume" />
+                  </el-form-item>
+                </el-col>
+                <el-col :xs="12" :sm="6">
+                  <el-form-item label="期 (Issue)">
+                    <el-input v-model="item.issue" />
+                  </el-form-item>
+                </el-col>
+                <el-col :xs="12" :sm="6">
+                  <el-form-item label="页码">
+                    <el-input v-model="item.page" placeholder="pp. 1-10" />
+                  </el-form-item>
+                </el-col>
+                <el-col :xs="24" :sm="12">
+                  <el-form-item label="入藏号 (Accession No.)">
+                    <el-input v-model="item.accessionNumber" />
+                  </el-form-item>
+                </el-col>
+                <el-col :xs="24" :sm="12">
+                  <el-form-item label="备注">
+                    <el-input v-model="item.remark" type="textarea" :rows="1" />
+                  </el-form-item>
+                </el-col>
+              </el-row>
+            </div>
+          </transition-group>
+
+          <el-button class="add-btn" dashed @click="addItem" icon="Plus"> 新增论文条目 </el-button>
+        </section>
+
+        <div class="sticky-actions">
+          <el-button size="large" @click="resetForm" :disabled="loading">重置</el-button>
+          <el-button
+            type="primary"
+            size="large"
+            @click="submitForm"
+            class="submit-btn"
+            :loading="loading"
+          >
+            提交查询
+          </el-button>
+        </div>
+      </el-form>
+    </el-card>
+  </div>
+</template>
+
+<style scoped>
+/* 容器与背景 */
+.form-container {
+  min-height: 100vh;
+  padding: 40px 20px;
+  background-color: #f5f7fa;
+}
+
+/* 渐变标题栏 */
+.glass-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+.glass-header h1 {
+  font-size: 2.2rem;
+  color: #1a1a1a;
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.glass-header p {
+  color: #909399;
+  margin-top: 5px;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+}
+
+/* 卡片样式 */
+.main-card {
+  max-width: 1100px;
+  margin: 0 auto;
+  border-radius: 16px;
+  border: none;
+  padding: 10px;
+}
+
+.form-section {
+  margin-bottom: 40px;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 20px;
+  padding-left: 10px;
+  border-left: 4px solid #409eff;
+}
+
+.item-count {
+  font-size: 0.8rem;
+  font-weight: normal;
+  color: #909399;
+  margin-left: 10px;
+}
+
+/* 检索标准网格 */
+.criteria-wrapper {
+  background: #fcfcfc;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid #f0f0f0;
+}
+.criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.criteria-item {
+  margin-left: 0 !important;
+  background: white;
+  transition: all 0.3s;
+}
+.criteria-item:hover {
+  border-color: #409eff;
+}
+
+/* 论文条目卡片 */
+.item-card {
+  position: relative;
+  border: 1px solid #e4e7ed;
+  padding: 25px;
+  margin-bottom: 25px;
+  border-radius: 12px;
+  background-color: #fff;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.item-card:hover {
+  border-color: #dcdfe6;
+}
+.item-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.item-index {
+  background: #409eff;
+  color: white;
+  padding: 2px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: bold;
+}
+
+/* 按钮样式 */
+.add-btn {
+  width: 100%;
+  height: 50px;
+  border-style: dashed;
+  font-size: 1rem;
+  color: #606266;
+}
+.add-btn:hover {
+  background: #ecf5ff;
+  color: #409eff;
+  border-color: #409eff;
+}
+
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  padding: 20px 0;
+  border-top: 1px solid #ebeef5;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  z-index: 10;
+}
+.submit-btn {
+  padding: 0 60px;
+  font-weight: bold;
+}
+
+/* 列表动画 */
+.list-enter-active,
+.list-leave-active {
+  transition: all 0.5s ease;
+}
+.list-enter-from,
+.list-leave-to {
+  opacity: 0;
+  transform: translateX(30px);
+}
+
+@media (max-width: 768px) {
+  .form-container {
+    padding: 10px;
+  }
+  .item-card {
+    padding: 15px;
+  }
+}
+
+/* 移除 el-menu 折叠时的动画 */
+.el-menu-vertical-demo:not(.el-menu--collapse) {
+  width: 240px;
+}
+
+/* 强制关闭菜单折叠过渡 */
+.el-menu-vertical-demo {
+  transition: none !important;
+}
+
+/* 隐藏可能触发警告的过渡容器 */
+.el-menu-collapse-transition {
+  display: none !important;
+}
+</style>
