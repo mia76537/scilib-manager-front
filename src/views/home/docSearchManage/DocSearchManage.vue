@@ -232,21 +232,14 @@ const CRITERIA_LABELS: Record<string, string> = {
               {{ item.publicationYear }}
             </el-descriptions-item>
 
-            <el-descriptions-item label="发表刊物" :span="2">
+            <el-descriptions-item label="来源出版物" :span="2">
               <span class="publication-name">{{ item.sourcePublications }}</span>
             </el-descriptions-item>
 
-            <el-descriptions-item label="卷 (Volume)">
-              {{ item.volume || '-' }}
+            <el-descriptions-item label="doi">
+              {{ item.doi || '-' }}
             </el-descriptions-item>
-            <el-descriptions-item label="期 (Issue)">
-              {{ item.issue || '-' }}
-            </el-descriptions-item>
-
-            <el-descriptions-item label="页码 (Page)">
-              {{ item.page || '-' }}
-            </el-descriptions-item>
-            <el-descriptions-item label="入藏号 (AN)">
+            <el-descriptions-item label="入藏号">
               <code class="accession-code">{{ item.accessionNumber || 'N/A' }}</code>
             </el-descriptions-item>
 

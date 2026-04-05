@@ -48,9 +48,7 @@ interface PublicationItem {
   title: string
   sourcePublications: string
   publicationYear: string
-  volume: string
-  issue: string
-  page: string
+  doi: string
   accessionNumber: string
   remark: string
 }
@@ -100,9 +98,7 @@ const formData = reactive<FormData>({
       title: '',
       sourcePublications: '',
       publicationYear: '',
-      volume: '',
-      issue: '',
-      page: '',
+      doi: '',
       accessionNumber: '',
       remark: '',
     },
@@ -149,9 +145,7 @@ const addItem = (): void => {
     title: '',
     sourcePublications: '',
     publicationYear: '',
-    volume: '',
-    issue: '',
-    page: '',
+    doi: '',
     accessionNumber: '',
     remark: '',
   })
@@ -264,7 +258,7 @@ const submitForm = async () => {
                   </el-form-item>
                 </el-col>
                 <el-col :xs="24" :sm="12">
-                  <el-form-item label="发表刊物">
+                  <el-form-item label="来源出版物">
                     <el-input v-model="item.sourcePublications" />
                   </el-form-item>
                 </el-col>
@@ -274,20 +268,11 @@ const submitForm = async () => {
                   </el-form-item>
                 </el-col>
                 <el-col :xs="12" :sm="6">
-                  <el-form-item label="卷 (Vol)">
-                    <el-input v-model="item.volume" />
+                  <el-form-item label="DOI">
+                    <el-input v-model="item.doi" />
                   </el-form-item>
                 </el-col>
-                <el-col :xs="12" :sm="6">
-                  <el-form-item label="期 (Issue)">
-                    <el-input v-model="item.issue" />
-                  </el-form-item>
-                </el-col>
-                <el-col :xs="12" :sm="6">
-                  <el-form-item label="页码">
-                    <el-input v-model="item.page" placeholder="pp. 1-10" />
-                  </el-form-item>
-                </el-col>
+
                 <el-col :xs="24" :sm="12">
                   <el-form-item label="入藏号 (Accession No.)">
                     <el-input v-model="item.accessionNumber" />

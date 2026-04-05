@@ -6,9 +6,7 @@ export interface CitationItem {
   title: string
   sourcePublications: string
   publicationYear: string
-  volume: string
-  issue: string
-  page: string
+  doi: string
   accessionNumber: string
   remark: string
 }
