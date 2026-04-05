@@ -204,14 +204,11 @@ const submitForm = async () => {
 
 <template>
   <div class="form-container">
-    <div class="glass-header"></div>
-    <h1>查收查引申请</h1>
-
     <el-card class="main-card">
       <el-form :model="formData" label-width="120px" label-position="top">
         <section class="form-section">
           <div class="section-title">
-            <el-icon><User /></el-icon> 基本信息
+            <h1>查收查引申请</h1>
           </div>
           <el-row :gutter="20"> </el-row>
         </section>

@@ -138,7 +138,7 @@ const radarOption = computed(() => {
   if (parsedData.value.length === 0) return {}
 
   // 1. 准备雷达图的轴 (indicator)
-  // 我们需要把 value 统一映射到 0-100 或 0-1 的坐标系
+  // 把 value 统一映射到 0-100 的坐标系
   const indicators = parsedData.value.map((item) => ({
     name: item.name,
     max: 1, // 因为原始数据是 0-1，所以 max 设为 1
@@ -235,7 +235,7 @@ const radarOption = computed(() => {
 
 // --- 辅助方法：为 Tag 获取不同的类型 (颜色) ---
 const getTagType = (index: number) => {
-  const types = ['', 'success', 'warning', 'danger', 'info']
+  const types = ['primary', 'success', 'warning', 'danger', 'info']
   return types[index % types.length]
 }
 

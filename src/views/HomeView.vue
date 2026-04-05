@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue' // 引入 computed
 import { useRouter, useRoute } from 'vue-router'
-// 导入 Menu 图标用于移动端触发按钮
 import {
   HomeFilled,
   User,
@@ -16,14 +15,15 @@ import {
 const router = useRouter()
 const route = useRoute()
 
-// 控制移动端抽屉显示状态
 const isDrawerOpen = ref(false)
 
 // 1. 获取用户信息
 const storedUser = sessionStorage.getItem('user_info')
-const user = storedUser ? JSON.parse(storedUser) : { userName: '访客' }
+const user = storedUser ? JSON.parse(storedUser) : { userName: '访客', role: 'GUEST' }
 
-// 2. 登出逻辑
+// 2. 权限判断逻辑：只有 ADMIN 角色才返回 true
+const isAdmin = computed(() => user.role === 'ADMIN')
+
 const handleLogout = () => {
   sessionStorage.removeItem('user_info')
   sessionStorage.removeItem('auth_token')
@@ -43,7 +43,7 @@ const handleLogout = () => {
       </div>
       <div class="user-profile">
         <el-tag type="info" effect="plain" class="user-tag">
-          {{ user.userName || '访客' }}
+          {{ user.userName || '访客' }} ({{ user.role }})
         </el-tag>
         <el-button type="danger" size="small" plain :icon="SwitchButton" @click="handleLogout">
           退出
@@ -73,10 +73,12 @@ const handleLogout = () => {
             <el-icon><Files /></el-icon>
             <span>我的文献</span>
           </el-menu-item>
-          <el-menu-item index="/home/users">
+
+          <el-menu-item v-if="isAdmin" index="/home/users">
             <el-icon><UserFilled /></el-icon>
             <span>用户管理</span>
           </el-menu-item>
+
           <el-menu-item index="/home/search">
             <el-icon><Search /></el-icon>
             <span>查收查引</span>
@@ -116,10 +118,12 @@ const handleLogout = () => {
             <el-icon><Files /></el-icon>
             <span>我的文献</span>
           </el-menu-item>
-          <el-menu-item index="/home/users">
+
+          <el-menu-item v-if="isAdmin" index="/home/users">
             <el-icon><UserFilled /></el-icon>
             <span>用户管理</span>
           </el-menu-item>
+
           <el-menu-item index="/home/search">
             <el-icon><Search /></el-icon>
             <span>查收查引</span>

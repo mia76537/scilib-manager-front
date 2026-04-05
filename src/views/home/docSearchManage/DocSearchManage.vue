@@ -29,10 +29,8 @@ const loadData = async () => {
   loading.value = true
   try {
     const res = await getRequests(query)
-    // res 现在是后端返回的 Result 对象
-    // 如果后端的 List 放在 data 字段里，这里应改为 res.data
+
     tableData.value = res.data
-    console.log('实际获取到的列表内容:', res.data) // 加上这行调试
   } catch (error) {
     ElMessage.error('获取申请列表失败')
   } finally {
@@ -82,6 +80,37 @@ const handleDelete = (row: any) => {
 }
 
 onMounted(() => loadData())
+
+const CRITERIA_LABELS: Record<string, string> = {
+  ssciIdx: 'SSCI收录',
+  scieIdx: 'SCIE收录',
+  ahciIdx: 'AHCI收录',
+  cpcisIdx: 'CPCI-S收录',
+  cpciSshIdx: 'CPCI-SSH收录',
+  eiCompendexIdx: 'EI Compendex收录',
+  cnkiIdx: 'CNKI收录',
+  wosCits: 'WOS引用',
+  ssciCits: 'SSCI引用',
+  scieCits: 'SCIE引用',
+  cnkiCits: 'CNKI引用',
+  wosRefs: 'WOS引文',
+  ssciRefs: 'SSCI引文',
+  scieRefs: 'SCIE引文',
+  cnkiRefs: 'CNKI引文',
+  woscNsc: 'WOS他引',
+  ssciNsc: 'SSCI他引',
+  scieNsc: 'SCIE他引',
+  cnkiNsc: 'CNKI他引',
+  esiHotTopics: 'ESI热点论文',
+  esiHighlyCited: 'ESI高被引',
+  casJournalRanking: '中科院分区',
+  jreJournalRanking: 'JCR分区',
+  jreImpactFactor: 'JCR影响因子',
+  cscdJournalSource: 'CSCD核心库',
+  cssciJournalSource: 'CSSCI来源期刊',
+  cssciExtendedSource: 'CSSCI扩展版',
+  pekingUniversityCoreJournals: '北大核心',
+}
 </script>
 
 <template>
@@ -167,29 +196,64 @@ onMounted(() => loadData())
 
         <h3>检索标准</h3>
         <div class="criteria-container" v-if="detailData.citationCriteria">
-          <el-tag v-if="detailData.citationCriteria.ssciIdx" type="info" class="mr-2"
-            >SSCI收录</el-tag
+          <template v-for="(label, key) in CRITERIA_LABELS" :key="key">
+            <el-tag
+              v-if="detailData.citationCriteria[key]"
+              type="info"
+              class="mr-2 mb-2"
+              effect="plain"
+            >
+              {{ label }}
+            </el-tag>
+          </template>
+
+          <span
+            v-if="!Object.keys(CRITERIA_LABELS).some((key) => detailData.citationCriteria[key])"
+            class="text-gray"
           >
-          <el-tag v-if="detailData.citationCriteria.scieIdx" type="info" class="mr-2"
-            >SCIE收录</el-tag
-          >
-          <el-tag v-if="detailData.citationCriteria.wosCits" type="info" class="mr-2"
-            >WOS引用</el-tag
-          >
+            未选择任何检索标准
+          </span>
         </div>
 
         <el-divider />
 
         <h3>论文条目 ({{ detailData.citationItems?.length || 0 }})</h3>
-        <div v-for="(item, idx) in detailData.citationItems" :key="idx" class="paper-item">
-          <div class="paper-title">
-            <strong>#{{ idx + 1 }} {{ item.title }}</strong>
+        <div v-for="(item, idx) in detailData.citationItems" :key="idx" class="paper-item-wrapper">
+          <div class="paper-header">
+            <el-tag type="primary" effect="dark" size="small" class="mr-2">#{{ idx + 1 }}</el-tag>
+            <span class="paper-title">{{ item.title }}</span>
           </div>
-          <div class="paper-meta">
-            <span>作者: {{ item.authors }}</span> |
-            <span>发表年份: {{ item.publicationYear }}</span>
-          </div>
-          <div class="paper-remark" v-if="item.remark">备注: {{ item.remark }}</div>
+
+          <el-descriptions :column="2" border size="small" class="mt-2">
+            <el-descriptions-item label="作者">
+              {{ item.authors }}
+            </el-descriptions-item>
+            <el-descriptions-item label="发表年份">
+              {{ item.publicationYear }}
+            </el-descriptions-item>
+
+            <el-descriptions-item label="发表刊物" :span="2">
+              <span class="publication-name">{{ item.sourcePublications }}</span>
+            </el-descriptions-item>
+
+            <el-descriptions-item label="卷 (Volume)">
+              {{ item.volume || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="期 (Issue)">
+              {{ item.issue || '-' }}
+            </el-descriptions-item>
+
+            <el-descriptions-item label="页码 (Page)">
+              {{ item.page || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="入藏号 (AN)">
+              <code class="accession-code">{{ item.accessionNumber || 'N/A' }}</code>
+            </el-descriptions-item>
+
+            <el-descriptions-item label="备注" :span="2">
+              <span class="text-remark">{{ item.remark || '无备注' }}</span>
+            </el-descriptions-item>
+          </el-descriptions>
         </div>
       </div>
     </el-drawer>
@@ -218,5 +282,61 @@ onMounted(() => loadData())
   padding: 10px;
   border-bottom: 1px solid #eee;
   font-size: 13px;
+}
+
+.criteria-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mb-2 {
+  margin-bottom: 8px;
+}
+
+.text-gray {
+  color: #909399;
+  font-size: 14px;
+}
+
+.paper-item-wrapper {
+  margin-bottom: 24px;
+  padding: 15px;
+  background-color: #fff;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+}
+
+.paper-header {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.paper-title {
+  font-weight: bold;
+  font-size: 14px;
+  color: #303133;
+  line-height: 1.4;
+}
+
+.accession-code {
+  background-color: #f4f4f5;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: #909399;
+  font-family: monospace;
+}
+
+.text-remark {
+  color: #606266;
+  font-style: italic;
+}
+
+.mt-2 {
+  margin-top: 8px;
+}
+.mr-2 {
+  margin-right: 8px;
 }
 </style>
