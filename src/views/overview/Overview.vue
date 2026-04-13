@@ -43,12 +43,6 @@ const currentDate = computed(() => {
           <el-text type="success" size="large" bold>正常运行</el-text>
         </el-card>
       </el-col>
-      <el-col :span="8">
-        <el-card shadow="hover" class="stat-card">
-          <template #header>消息通知</template>
-          <el-text type="info">暂无未读</el-text>
-        </el-card>
-      </el-col>
     </el-row>
   </div>
 </template>

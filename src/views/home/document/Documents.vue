@@ -79,9 +79,25 @@ const submitUpload = async () => {
   if (!firstFile || !firstFile.raw) {
     return ElMessage.warning('请先选择文件')
   }
+
+  // --- 类型校验逻辑 ---
+  const isPDF = firstFile.raw.type === 'application/pdf'
+  const isLt20M = firstFile.raw.size / 1024 / 1024 < 20 // 限制大小，20MB
+
+  if (!isPDF) {
+    ElMessage.error('上传文件只能是 PDF 格式!')
+    return false
+  }
+  if (!isLt20M) {
+    ElMessage.error('上传文件大小不能超过 20MB!')
+    return false
+  }
+  // -----------------------
+
   const formData = new FormData()
   formData.append('file', firstFile.raw)
   uploading.value = true
+
   try {
     await uploadPaperApi(formData)
     ElMessage.success('上传成功')
@@ -165,6 +181,7 @@ onMounted(() => {
         action="#"
         :auto-upload="false"
         :limit="1"
+        accept=".pdf"
         v-model:file-list="fileList"
       >
         <el-icon class="el-icon--upload"><Plus /></el-icon>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const isFocus = ref(false)
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { loginApi } from '@/api/user'
@@ -91,12 +92,13 @@ const handleLogin = async () => {
         <el-form-item label="密码" prop="password">
           <el-input
             v-model="loginForm.password"
-            type="password"
+            :type="isFocus ? 'password' : 'text'"
             placeholder="请输入密码"
             :prefix-icon="Lock"
             show-password
-            autocomplete="current-password"
-            aria-required="true"
+            autocomplete="new-password"
+            @focus="isFocus = true"
+            @blur="isFocus = false"
           />
         </el-form-item>
 

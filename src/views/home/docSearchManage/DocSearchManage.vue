@@ -10,7 +10,7 @@ import {
   getRequestDetail,
 } from '@/api/citationRequest'
 
-// 1. 状态与查询定义
+// 状态与查询
 const loading = ref(false)
 const query = reactive({
   status: '',
@@ -19,10 +19,17 @@ const query = reactive({
 })
 const tableData = ref([])
 
-// 2. 详情抽屉控制
+// 详情抽屉
 const drawerVisible = ref(false)
 const detailData = ref<any>(null)
 const detailLoading = ref(false)
+
+// 定义状态配置映射
+const STATUS_MAP: Record<string, { label: string; type: string }> = {
+  PENDING: { label: '待处理', type: 'info' },
+  PROCESSING: { label: '处理中', type: 'warning' },
+  COMPLETED: { label: '已完成', type: 'success' },
+}
 
 // 加载列表 (对接 getRequests)
 const loadData = async () => {
@@ -54,7 +61,6 @@ const handleViewDetail = async (serialNumber: string) => {
 // 推进/更新状态 (对接 updateStatus)
 const handleUpdateStatus = async (serialNumber: string, nextStatus: string) => {
   try {
-    // 使用正确的函数名
     await updateRequestStatus(serialNumber, nextStatus)
     ElMessage.success(`状态已更新为: ${nextStatus}`)
     loadData()
@@ -142,8 +148,8 @@ const CRITERIA_LABELS: Record<string, string> = {
       <el-table-column prop="createTime" label="申请时间" width="180" />
       <el-table-column label="状态" width="120">
         <template #default="{ row }">
-          <el-tag :type="row.status === 'COMPLETED' ? 'success' : 'warning'">
-            {{ row.status }}
+          <el-tag :type="STATUS_MAP[row.status]?.type || 'info'">
+            {{ STATUS_MAP[row.status]?.label || row.status }}
           </el-tag>
         </template>
       </el-table-column>
