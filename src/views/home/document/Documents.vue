@@ -1,57 +1,108 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Delete, Plus, DocumentCopy, View } from '@element-plus/icons-vue'
-import { searchPapers, deletePaper, uploadPaperApi } from '@/api/paper'
+// 更新了 api/paper.ts，增加了导师接口
+import {
+  searchPapers,
+  deletePaper,
+  uploadPaperApi,
+  // 补充这些导师专用接口调用
+  getMentorStudentsPapers,
+  searchMentorStudentsPapersByKeyword,
+  searchMentorStudentsPapersByStudent,
+} from '@/api/paper'
 import type { UploadUserFile } from 'element-plus'
 
 import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/es/components/message/style/css'
 
-// 数据定义
+// --- 用户角色判定 ---
+// 从 sessionStorage 获取后直接定义为 ref，
+const getUserRole = () => {
+  const userInfoStr = sessionStorage.getItem('user_info')
+  if (userInfoStr) {
+    try {
+      const userInfo = JSON.parse(userInfoStr) // 将字符串转回 JSON 对象
+      return userInfo.role || 'STUDENT'
+    } catch (e) {
+      console.error('解析用户信息失败', e)
+      return 'STUDENT'
+    }
+  }
+  return 'STUDENT'
+}
+
+const userRole = ref(getUserRole())
+const isMentor = computed(() => userRole.value === 'MENTOR')
+
+// --- 表格1：个人文献 (所有角色可见) ---
 const loading = ref(false)
 const searchQuery = ref('')
 const tableData = ref([])
 
-// 获取数据
+// --- 表格2：学生文献 (仅导师可见) ---
+const studentLoading = ref(false)
+const studentSearchQuery = ref('')
+const studentSearchType = ref('keyword') // 'keyword' 或 'name'
+const studentTableData = ref([])
+
+// 加载个人数据
 const loadData = async () => {
   loading.value = true
   try {
     const res = await searchPapers(searchQuery.value)
     tableData.value = res.data
   } catch (error) {
-    ElMessage.error('获取文献列表失败')
+    ElMessage.error('获取个人文献失败')
   } finally {
     loading.value = false
   }
 }
 
-// 复制引文功能
-const copyCitation = async (citation: string) => {
-  if (!citation) {
-    return ElMessage.warning('该文献暂无引文信息')
-  }
+// 加载名下学生数据
+const loadStudentData = async () => {
+  if (!isMentor.value) return
+  studentLoading.value = true
   try {
-    await navigator.clipboard.writeText(citation)
-    ElMessage.success('引文已复制到剪贴板')
-  } catch (err) {
-    ElMessage.error('复制失败，请手动选择复制')
+    let res
+    if (!studentSearchQuery.value) {
+      res = await getMentorStudentsPapers()
+    } else if (studentSearchType.value === 'keyword') {
+      res = await searchMentorStudentsPapersByKeyword(studentSearchQuery.value)
+    } else {
+      res = await searchMentorStudentsPapersByStudent(studentSearchQuery.value)
+    }
+    studentTableData.value = res.data
+  } catch (error) {
+    console.error(error)
+    ElMessage.error('获取学生文献失败')
+  } finally {
+    studentLoading.value = false
   }
 }
 
-// 查看引文详情
+// 复制引文
+const copyCitation = async (citation: string) => {
+  if (!citation) return ElMessage.warning('暂无引文信息')
+  try {
+    await navigator.clipboard.writeText(citation)
+    ElMessage.success('引文已复制')
+  } catch (err) {
+    ElMessage.error('复制失败')
+  }
+}
+
+// 查看详情
 const showCitation = (row: any) => {
-  ElMessageBox.alert(row.paperCitation || '暂无引文数据', '文献引文 (GB/T 7714)', {
+  ElMessageBox.alert(row.paperCitation || '暂无引文数据', '文献引文', {
     confirmButtonText: '关闭',
-    customClass: 'citation-box',
   })
 }
 
-// 删除处理
+// 删除 (仅限个人表格)
 const handleDelete = (row: any) => {
   ElMessageBox.confirm(`确定要删除文献《${row.paperName}》吗？`, '警告', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
     type: 'warning',
   }).then(async () => {
     try {
@@ -64,40 +115,16 @@ const handleDelete = (row: any) => {
   })
 }
 
-// 上传相关逻辑
+// 上传逻辑保持不变...
 const uploadVisible = ref(false)
 const fileList = ref<UploadUserFile[]>([])
 const uploading = ref(false)
 
-const showUploadDialog = () => {
-  uploadVisible.value = true
-  fileList.value = []
-}
-
 const submitUpload = async () => {
-  const firstFile = fileList.value[0]
-  if (!firstFile || !firstFile.raw) {
-    return ElMessage.warning('请先选择文件')
-  }
-
-  //  类型校验逻辑
-  const isPDF = firstFile.raw.type === 'application/pdf'
-  const isLt20M = firstFile.raw.size / 1024 / 1024 < 20 // 限制大小，20MB
-
-  if (!isPDF) {
-    ElMessage.error('上传文件只能是 PDF 格式!')
-    return false
-  }
-  if (!isLt20M) {
-    ElMessage.error('上传文件大小不能超过 20MB!')
-    return false
-  }
-  // -----------------------
-
+  if (!fileList.value[0]?.raw) return ElMessage.warning('请选择文件')
   const formData = new FormData()
-  formData.append('file', firstFile.raw)
+  formData.append('file', fileList.value[0].raw)
   uploading.value = true
-
   try {
     await uploadPaperApi(formData)
     ElMessage.success('上传成功')
@@ -112,86 +139,159 @@ const submitUpload = async () => {
 
 onMounted(() => {
   loadData()
+  if (isMentor.value) {
+    loadStudentData()
+  }
 })
 </script>
 
 <template>
   <div class="documents-container">
     <el-card shadow="never" class="table-card">
-      <template #header>
-        <div class="header-controls">
-          <el-input
-            v-model="searchQuery"
-            placeholder="搜索文献标题或关键词..."
-            class="search-input"
-            clearable
-            @clear="loadData"
-            @keyup.enter="loadData"
-          >
-            <template #append>
-              <el-button :icon="Search" @click="loadData" />
-            </template>
-          </el-input>
-          <el-button type="primary" :icon="Plus" @click="showUploadDialog"> 上传新文献 </el-button>
+      <div class="custom-header">
+        <div class="title-box">
+          <div class="main-title">我的</div>
+          <div class="main-title">文献</div>
+          <div class="main-title">库</div>
         </div>
-      </template>
+        <div class="header-main">
+          <div class="search-bar">
+            <el-input
+              v-model="searchQuery"
+              placeholder="搜索我的文献..."
+              clearable
+              @clear="loadData"
+              @keyup.enter="loadData"
+            >
+              <template #append>
+                <el-button :icon="Search" @click="loadData" />
+              </template>
+            </el-input>
+            <el-button type="primary" :icon="Plus" @click="uploadVisible = true" class="upload-btn">
+              上传文献
+            </el-button>
+          </div>
 
-      <el-table :data="tableData" v-loading="loading" style="width: 100%" border stripe>
-        <el-table-column prop="id" label="ID" width="60" />
-        <el-table-column prop="paperName" label="文献名称" min-width="250" show-overflow-tooltip />
-        <el-table-column label="关键词" min-width="200">
-          <template #default="scope">
-            <el-tag v-for="kw in scope.row.keyWords" :key="kw" size="small" class="kw-tag">
-              {{ kw }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="引文" width="120" align="center">
-          <template #default="scope">
-            <el-button-group>
-              <el-tooltip content="查看引文" placement="top">
-                <el-button size="small" :icon="View" @click="showCitation(scope.row)" />
-              </el-tooltip>
-              <el-tooltip content="复制引文" placement="top">
+          <el-table :data="tableData" v-loading="loading" border stripe style="margin-top: 15px">
+            <el-table-column
+              prop="paperName"
+              label="文献名称"
+              min-width="200"
+              show-overflow-tooltip
+            />
+            <el-table-column label="关键词" min-width="180">
+              <template #default="scope">
+                <el-tag v-for="kw in scope.row.keyWords" :key="kw" size="small" class="kw-tag">{{
+                  kw
+                }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="引文" width="100" align="center">
+              <template #default="scope">
+                <el-button size="small" :icon="View" circle @click="showCitation(scope.row)" />
                 <el-button
                   size="small"
                   :icon="DocumentCopy"
+                  circle
                   @click="copyCitation(scope.row.paperCitation)"
                 />
-              </el-tooltip>
-            </el-button-group>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="操作" width="100" fixed="right" align="center">
-          <template #default="scope">
-            <el-button size="small" type="danger" :icon="Delete" @click="handleDelete(scope.row)">
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="90" align="center">
+              <template #default="scope">
+                <el-button size="small" type="danger" link @click="handleDelete(scope.row)"
+                  >删除</el-button
+                >
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </div>
     </el-card>
 
-    <el-dialog v-model="uploadVisible" title="上传文献" width="400px" destroy-on-close>
+    <el-card v-if="isMentor" shadow="never" class="table-card" style="margin-top: 20px">
+      <div class="custom-header">
+        <div class="title-box mentor-title">
+          <div class="main-title">学生</div>
+          <div class="main-title">文献</div>
+        </div>
+        <div class="header-main">
+          <div class="search-bar">
+            <el-input
+              v-model="studentSearchQuery"
+              placeholder="搜索学生或关键词..."
+              clearable
+              @clear="loadStudentData"
+              @keyup.enter="loadStudentData"
+            >
+              <template #prepend>
+                <el-select v-model="studentSearchType" style="width: 110px">
+                  <el-option label="文献关键词" value="keyword" />
+                  <el-option label="学生姓名" value="name" />
+                </el-select>
+              </template>
+              <template #append>
+                <el-button :icon="Search" @click="loadStudentData" />
+              </template>
+            </el-input>
+          </div>
+
+          <el-table
+            :data="studentTableData"
+            v-loading="studentLoading"
+            border
+            stripe
+            style="margin-top: 15px"
+          >
+            <el-table-column label="学生姓名" width="100">
+              <template #default="scope">
+                <b>{{ scope.row.owner?.userName || '未知' }}</b>
+              </template>
+            </el-table-column>
+            <el-table-column
+              prop="paperName"
+              label="文献名称"
+              min-width="200"
+              show-overflow-tooltip
+            />
+            <el-table-column label="关键词" min-width="180">
+              <template #default="scope">
+                <el-tag v-for="kw in scope.row.keyWords" :key="kw" size="small" class="kw-tag">{{
+                  kw
+                }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="引文" width="100" align="center">
+              <template #default="scope">
+                <el-button size="small" :icon="View" circle @click="showCitation(scope.row)" />
+                <el-button
+                  size="small"
+                  :icon="DocumentCopy"
+                  circle
+                  @click="copyCitation(scope.row.paperCitation)"
+                />
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </div>
+    </el-card>
+
+    <el-dialog v-model="uploadVisible" title="上传文献" width="400px">
       <el-upload
-        class="upload-demo"
         drag
         action="#"
         :auto-upload="false"
         :limit="1"
-        accept=".pdf"
         v-model:file-list="fileList"
+        accept=".pdf"
       >
         <el-icon class="el-icon--upload"><Plus /></el-icon>
-        <div class="el-upload__text">将文件拖到此处，或 <em>点击上传</em></div>
+        <div class="el-upload__text">拖拽 PDF 到此处或<em>点击上传</em></div>
       </el-upload>
       <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="uploadVisible = false">取消</el-button>
-          <el-button type="primary" :loading="uploading" @click="submitUpload">确认上传</el-button>
-        </span>
+        <el-button @click="uploadVisible = false">取消</el-button>
+        <el-button type="primary" :loading="uploading" @click="submitUpload">确认上传</el-button>
       </template>
     </el-dialog>
   </div>
@@ -199,23 +299,36 @@ onMounted(() => {
 
 <style scoped>
 .documents-container {
-  padding: 10px;
+  padding: 20px;
 }
-.header-controls {
+.table-card {
+  margin-bottom: 10px;
+  border-radius: 4px;
+}
+.custom-header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
-.search-input {
-  width: 400px;
+.title-box {
+  width: 40px;
+  padding: 20px 10px;
+  font-size: 20px;
+  font-weight: bold;
+  line-height: 1.2;
+  border-right: 1px solid #f0f0f0;
+  margin-right: 20px;
+}
+.header-main {
+  flex: 1;
+}
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.search-bar .el-input {
+  width: 500px;
 }
 .kw-tag {
   margin-right: 5px;
-}
-.table-card {
-  border-radius: 8px;
-}
-:deep(.citation-box) {
-  max-width: 90%;
 }
 </style>

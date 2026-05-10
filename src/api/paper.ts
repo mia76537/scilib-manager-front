@@ -21,3 +21,20 @@ export const getAllPapersAdmin = () => service.get('/papers/admin/all')
  */
 export const getPapersByUserIdAdmin = (targetUserId: string) =>
   service.get(`/papers/admin/user/${targetUserId}`)
+
+/**
+ * 导师：获取名下学生的所有文献
+ */
+export const getMentorStudentsPapers = () => service.get('/papers/mentor/students-papers')
+
+/**
+ * 导师：按关键词搜索学生文献
+ */
+export const searchMentorStudentsPapersByKeyword = (keyword: string) =>
+  service.get('/papers/mentor/search/keyword', { params: { keyword } })
+
+/**
+ * 导师：按学生姓名搜索学生文献
+ */
+export const searchMentorStudentsPapersByStudent = (studentName: string) =>
+  service.get('/papers/mentor/search/student', { params: { studentName } })
