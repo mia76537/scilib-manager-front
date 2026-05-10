@@ -83,13 +83,26 @@ const loadStudentData = async () => {
 }
 
 // 复制引文
-const copyCitation = async (citation: string) => {
+const copyCitation = (citation: string) => {
   if (!citation) return ElMessage.warning('暂无引文信息')
+
+  // 创建隐藏 input
+  const input = document.createElement('textarea')
+  input.value = citation
+  document.body.appendChild(input)
+  input.select()
+
   try {
-    await navigator.clipboard.writeText(citation)
-    ElMessage.success('引文已复制')
+    const successful = document.execCommand('copy')
+    if (successful) {
+      ElMessage.success('引文已复制')
+    } else {
+      throw new Error()
+    }
   } catch (err) {
     ElMessage.error('复制失败')
+  } finally {
+    document.body.removeChild(input)
   }
 }
 
@@ -115,7 +128,7 @@ const handleDelete = (row: any) => {
   })
 }
 
-// 上传逻辑保持不变...
+// 上传逻辑保持不变
 const uploadVisible = ref(false)
 const fileList = ref<UploadUserFile[]>([])
 const uploading = ref(false)
@@ -129,6 +142,7 @@ const submitUpload = async () => {
     await uploadPaperApi(formData)
     ElMessage.success('上传成功')
     uploadVisible.value = false
+    fileList.value = []
     loadData()
   } catch (error) {
     ElMessage.error('上传失败')
