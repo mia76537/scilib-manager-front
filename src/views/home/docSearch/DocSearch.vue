@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import 'element-plus/dist/index.css'
 import { User, Search, Document } from '@element-plus/icons-vue'
 import { createRequest } from '@/api/citationRequest'
+import { searchPapers } from '@/api/paper'
 
 // +定义收录/引用/指标的类型
 interface Criteria {
@@ -151,6 +152,53 @@ const removeItem = (index: number): void => {
   formData.items.splice(index, 1)
 }
 
+// --- 弹窗相关响应式变量 ---
+const paperDialogVisible = ref(false)
+const searchLoading = ref(false)
+const dbPapers = ref([]) // 存储从数据库查出来的文献
+const dbSearchKeyword = ref('') // 弹窗内部的搜索框
+const activeItemIndex = ref<number | null>(null) // 记录当前操作的是表单中第几个条目
+
+// 2. 打开弹窗的方法
+const openPaperPicker = async (index: number) => {
+  activeItemIndex.value = index
+  paperDialogVisible.value = true
+  await fetchDbPapers() // 初始打开时获取全部
+}
+
+// 3. 调用你已有的 searchPapers 接口
+const fetchDbPapers = async () => {
+  searchLoading.value = true
+  try {
+    // 直接使用你 paper.ts 里的接口，传入关键词（为空则查全量）
+    const res: any = await searchPapers(dbSearchKeyword.value)
+    if (res.code === 200) {
+      dbPapers.value = res.data
+    }
+  } finally {
+    searchLoading.value = false
+  }
+}
+
+// 4. 核心：将 Paper 实体字段映射到 CitationItemDTO 字段
+const handleSelectPaper = (paper: any) => {
+  if (activeItemIndex.value !== null) {
+    const target = formData.items[activeItemIndex.value]
+
+    // 映射逻辑：将 Paper.java 的字段填入 CitationItemDTO 对应的字段
+    target.title = paper.paperTitle
+    target.authors = paper.paperAuthors
+    target.sourcePublications = paper.paperSourcePublications
+    target.publicationYear = paper.paperPublicationYear
+    target.doi = paper.paperDoi
+    target.accessionNumber = paper.paperAccessionNumber
+
+    paperDialogVisible.value = false
+    dbSearchKeyword.value = '' // 重置搜索词
+    ElMessage.success('文献信息已自动填充')
+  }
+}
+
 const resetForm = (): void => {
   ElMessageBox.confirm('确定要清空所有已填写的内容吗？', '提示', { type: 'warning' })
     .then(() => location.reload())
@@ -225,6 +273,15 @@ const submitForm = async () => {
           <transition-group name="list">
             <div v-for="(item, index) in formData.items" :key="index" class="item-card">
               <div class="item-header">
+                <el-button
+                  type="primary"
+                  link
+                  icon="Collection"
+                  @click="openPaperPicker(index)"
+                  style="margin-right: 12px"
+                >
+                  从库中导入
+                </el-button>
                 <span class="item-index">#{{ index + 1 }}</span>
                 <el-button
                   type="danger"
@@ -295,6 +352,32 @@ const submitForm = async () => {
       </el-form>
     </el-card>
   </div>
+
+  <el-dialog v-model="paperDialogVisible" title="我的文献库" width="60%" destroy-on-close>
+    <div style="margin-bottom: 20px; display: flex; gap: 10px">
+      <el-input
+        v-model="dbSearchKeyword"
+        placeholder="搜索标题或关键词..."
+        clearable
+        @keyup.enter="fetchDbPapers"
+      />
+      <el-button type="primary" icon="Search" @click="fetchDbPapers">搜索</el-button>
+    </div>
+
+    <el-table :data="dbPapers" v-loading="searchLoading" height="350px" stripe>
+      <el-table-column prop="paperTitle" label="论文标题" show-overflow-tooltip />
+
+      <el-table-column prop="paperAuthors" label="作者" width="150" />
+      <el-table-column prop="paperPublicationYear" label="年份" width="100" align="center" />
+      <el-table-column label="操作" width="100" fixed="right" align="center">
+        <template #default="scope">
+          <el-button type="primary" size="small" @click="handleSelectPaper(scope.row)">
+            选择
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+  </el-dialog>
 </template>
 
 <style scoped>
