@@ -70,7 +70,7 @@ const handleLogout = () => {
 
           <el-menu-item v-if="!isAdmin" index="/home/documents">
             <el-icon><Files /></el-icon>
-            <span>我的文献</span>
+            <span>文献管理</span>
           </el-menu-item>
 
           <el-menu-item v-if="isAdmin" index="/home/AdminDocuments">
@@ -123,7 +123,7 @@ const handleLogout = () => {
           </el-menu-item>
           <el-menu-item index="/home/documents">
             <el-icon><Files /></el-icon>
-            <span>我的文献</span>
+            <span>文献管理</span>
           </el-menu-item>
 
           <el-menu-item v-if="isAdmin" index="/home/users">
