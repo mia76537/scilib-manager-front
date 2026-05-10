@@ -46,7 +46,7 @@ export const getRequestDetail = (serialNumber: string) =>
  * - status: 任务状态 (Optional)
  * - serialNumber: 流水号 (Optional)
  * - requesterId: 请求人ID (管理员筛选用, Optional)
- * 说明：服务层会根据当前 userId 自动判断返回个人列表还是全量列表
+ * 服务层会根据当前 userId 自动判断返回个人列表还是全量列表
  */
 export const getRequests = (params?: {
   status?: string

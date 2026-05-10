@@ -30,7 +30,7 @@ const loginRules = reactive<FormRules>({
 const handleLogin = async () => {
   if (!loginFormRef.value) return
 
-  // 1. 执行表单校验
+  // 执行表单校验
   await loginFormRef.value.validate(async (valid) => {
     if (!valid) return
 
@@ -51,7 +51,7 @@ const handleLogin = async () => {
         ElMessage.error(res.message || '登录失败')
       }
     } catch (error: any) {
-      // 如果后端返回 401/500，会被拦截器拦截并抛出错误
+      // 如果后端返回 500，会被拦截器拦截并抛出错误
       // error 就是 reject 返回的内容
       ElMessage.error(error?.message || '登录异常')
     } finally {

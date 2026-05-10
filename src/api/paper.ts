@@ -10,3 +10,14 @@ export const uploadPaperApi = (formData: FormData) => {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
 }
+
+/**
+ * 管理员：获取所有用户的文献
+ */
+export const getAllPapersAdmin = () => service.get('/papers/admin/all')
+
+/**
+ * 管理员：获取指定用户的文献
+ */
+export const getPapersByUserIdAdmin = (targetUserId: string) =>
+  service.get(`/papers/admin/user/${targetUserId}`)

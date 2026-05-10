@@ -5,7 +5,7 @@ import 'element-plus/dist/index.css'
 import { User, Search, Document } from '@element-plus/icons-vue'
 import { createRequest } from '@/api/citationRequest'
 
-// 1. 定义收录/引用/指标的类型
+// +定义收录/引用/指标的类型
 interface Criteria {
   // 数据库收录情况
   ssciIdx: boolean
@@ -41,8 +41,7 @@ interface Criteria {
   cssciExtendedSource: boolean
   pekingUniversityCoreJournals: boolean
 }
-
-// 2. 定义学术条目类型
+// 定义学术条目类型
 interface PublicationItem {
   authors: string
   title: string
@@ -52,14 +51,12 @@ interface PublicationItem {
   accessionNumber: string
   remark: string
 }
-
-// 3. 定义表单整体结构
+// 定义表单整体结构
 interface FormData {
   criteria: Criteria
   items: PublicationItem[]
 }
-
-// 4. 初始化响应式数据
+// 初始化响应式数据
 const loading = ref(false)
 const formData = reactive<FormData>({
   criteria: {
@@ -105,7 +102,7 @@ const formData = reactive<FormData>({
   ],
 })
 
-// 5. 映射表（使用 Record 类型定义）
+// 映射表
 const labels: Record<keyof Criteria, string> = {
   ssciIdx: 'SSCI 收录',
   scieIdx: 'SCIE 收录',
@@ -136,7 +133,6 @@ const labels: Record<keyof Criteria, string> = {
   cssciExtendedSource: 'CSSCI 扩展',
   pekingUniversityCoreJournals: '北大核心',
 }
-
 const formatLabel = (key: keyof Criteria): string => labels[key] || key
 
 const addItem = (): void => {
@@ -160,30 +156,25 @@ const resetForm = (): void => {
     .then(() => location.reload())
     .catch(() => {}) // 添加 catch 防止报错
 }
-
 const submitForm = async () => {
-  // 1. 基础校验：至少有一条论文标题
+  // 基础校验：至少有一条论文标题
   const hasTitle = formData.items.some((item) => item.title.trim())
   if (!hasTitle) {
     ElMessage.warning('请至少填写一条论文标题')
     return
   }
-
   try {
-    loading.value = true // 开启加载动画
-
-    // 2. 调用对齐后的 API
-    // 注意：formData 结构需与后端 CreateCitationRequestDTO 对应
+    loading.value = true
+    // formData 结构需与后端 CreateCitationRequestDTO 对应
     const res = await createRequest(formData)
 
-    // 3. 处理返回结果 (假设后端返回 Result 结构)
+    // 处理返回结果 )
     if (res.code === 200) {
       ElMessage.success({
-        message: '科研成果提交成功！',
+        message: '查询提交成功！',
         type: 'success',
       })
-
-      // 提交成功后的操作：如重置表单或跳转
+      // 提交成功后的操作：如重置表单与跳转
       setTimeout(() => {
         location.reload()
       }, 1500)
@@ -231,7 +222,6 @@ const submitForm = async () => {
             <el-icon><Document /></el-icon> 论文条目 (Items)
             <span class="item-count">共 {{ formData.items.length }} 篇</span>
           </div>
-
           <transition-group name="list">
             <div v-for="(item, index) in formData.items" :key="index" class="item-card">
               <div class="item-header">

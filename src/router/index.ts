@@ -27,8 +27,8 @@ const router = createRouter({
         {
           path: 'profile',
           name: 'profile',
-          component: () => import('../views/home/profile/Profile.vue'),
-          meta: { title: '个人资料 - 文献管理系统' },
+          component: () => import('../views/home/profile/UserInterests.vue'),
+          meta: { title: '成果分析 - 文献管理系统' },
         },
         {
           path: 'documents',
@@ -52,6 +52,18 @@ const router = createRouter({
           path: 'searchManage',
           name: 'searchManage',
           component: () => import('../views/home/docSearchManage/DocSearchManage.vue'),
+          meta: { title: '搜引管理 - 文献管理系统' },
+        },
+        {
+          path: 'Account',
+          name: 'Account',
+          component: () => import('../views/home/account/Account.vue'),
+          meta: { title: '个人资料 - 文献管理系统' },
+        },
+        {
+          path: 'AdminDocuments',
+          name: 'AdminDocuments',
+          component: () => import('../views/home/admindocuments/AdminDocuments.vue'),
           meta: { title: '搜引管理 - 文献管理系统' },
         },
       ],

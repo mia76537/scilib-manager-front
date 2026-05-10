@@ -10,20 +10,17 @@ import {
   Search,
   Menu,
   List,
+  TrendCharts,
 } from '@element-plus/icons-vue'
-
 const router = useRouter()
 const route = useRoute()
-
 const isDrawerOpen = ref(false)
-
-// 1. 获取用户信息
+// 获取用户信息
 const storedUser = sessionStorage.getItem('user_info')
 const user = storedUser ? JSON.parse(storedUser) : { userName: '访客', role: 'GUEST' }
-
-// 2. 权限判断逻辑：只有 ADMIN 角色才返回 true
+// 权限判断逻辑：只有 ADMIN 角色才返回 true
 const isAdmin = computed(() => user.role === 'ADMIN')
-
+const isMentor = computed(() => user.role === 'MENTOR')
 const handleLogout = () => {
   sessionStorage.removeItem('user_info')
   sessionStorage.removeItem('auth_token')
@@ -65,27 +62,37 @@ const handleLogout = () => {
             <el-icon><HomeFilled /></el-icon>
             <span>首页概览</span>
           </el-menu-item>
-          <el-menu-item index="/home/profile">
+
+          <el-menu-item v-if="!isAdmin" index="/home/profile">
             <el-icon><User /></el-icon>
             <span>成果分析</span>
           </el-menu-item>
-          <el-menu-item index="/home/documents">
+
+          <el-menu-item v-if="!isAdmin" index="/home/documents">
             <el-icon><Files /></el-icon>
             <span>我的文献</span>
           </el-menu-item>
 
-          <el-menu-item v-if="isAdmin" index="/home/users">
+          <el-menu-item v-if="isAdmin" index="/home/AdminDocuments">
+            <el-icon><Files /></el-icon>
+            <span>全部文献</span>
+          </el-menu-item>
+
+          <el-menu-item v-if="isAdmin || isMentor" index="/home/users">
             <el-icon><UserFilled /></el-icon>
             <span>用户管理</span>
           </el-menu-item>
 
-          <el-menu-item index="/home/search">
+          <el-menu-item v-if="!isAdmin" index="/home/search">
             <el-icon><Search /></el-icon>
             <span>查收查引</span>
           </el-menu-item>
           <el-menu-item index="/home/searchManage">
             <el-icon><List /></el-icon>
             <span>收引管理</span>
+          </el-menu-item>
+          <el-menu-item index="/home/Account">
+            <el-icon><User /></el-icon> <span>个人资料</span>
           </el-menu-item>
         </el-menu>
       </el-aside>
@@ -112,7 +119,7 @@ const handleLogout = () => {
           </el-menu-item>
           <el-menu-item index="/home/profile">
             <el-icon><User /></el-icon>
-            <span>个人资料</span>
+            <span>成果分析</span>
           </el-menu-item>
           <el-menu-item index="/home/documents">
             <el-icon><Files /></el-icon>
@@ -124,13 +131,17 @@ const handleLogout = () => {
             <span>用户管理</span>
           </el-menu-item>
 
-          <el-menu-item index="/home/search">
+          <el-menu-item v-else="isAdmin" index="/home/search">
             <el-icon><Search /></el-icon>
             <span>查收查引</span>
           </el-menu-item>
           <el-menu-item index="/home/searchManage">
             <el-icon><List /></el-icon>
             <span>收引管理</span>
+          </el-menu-item>
+
+          <el-menu-item index="/home/Account">
+            <el-icon><TrendCharts /></el-icon> <span>个人资料</span>
           </el-menu-item>
         </el-menu>
       </el-drawer>
@@ -182,22 +193,18 @@ const handleLogout = () => {
   align-items: center;
   gap: 15px;
 }
-
 .user-tag {
   border-radius: 12px;
   font-weight: 600;
 }
-
 /* 侧边栏 */
 .sidebar {
   background-color: #2d3436;
 }
-
 .el-menu-vertical {
   border-right: none;
   height: 100%;
 }
-
 /* 移动端抽屉样式定制 */
 :deep(.mobile-drawer) {
   background-color: #2d3436 !important;

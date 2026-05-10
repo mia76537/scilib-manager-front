@@ -8,12 +8,12 @@ import type { UploadUserFile } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/es/components/message/style/css'
 
-// 1. 数据定义
+// 数据定义
 const loading = ref(false)
 const searchQuery = ref('')
 const tableData = ref([])
 
-// 2. 获取数据
+// 获取数据
 const loadData = async () => {
   loading.value = true
   try {
@@ -26,7 +26,7 @@ const loadData = async () => {
   }
 }
 
-// 3. 复制引文功能
+// 复制引文功能
 const copyCitation = async (citation: string) => {
   if (!citation) {
     return ElMessage.warning('该文献暂无引文信息')
@@ -39,7 +39,7 @@ const copyCitation = async (citation: string) => {
   }
 }
 
-// 4. 查看引文详情
+// 查看引文详情
 const showCitation = (row: any) => {
   ElMessageBox.alert(row.paperCitation || '暂无引文数据', '文献引文 (GB/T 7714)', {
     confirmButtonText: '关闭',
@@ -47,7 +47,7 @@ const showCitation = (row: any) => {
   })
 }
 
-// 5. 删除处理
+// 删除处理
 const handleDelete = (row: any) => {
   ElMessageBox.confirm(`确定要删除文献《${row.paperName}》吗？`, '警告', {
     confirmButtonText: '确定',
@@ -80,7 +80,7 @@ const submitUpload = async () => {
     return ElMessage.warning('请先选择文件')
   }
 
-  // --- 类型校验逻辑 ---
+  //  类型校验逻辑
   const isPDF = firstFile.raw.type === 'application/pdf'
   const isLt20M = firstFile.raw.size / 1024 / 1024 < 20 // 限制大小，20MB
 
