@@ -64,7 +64,7 @@ const router = createRouter({
           path: 'AdminDocuments',
           name: 'AdminDocuments',
           component: () => import('../views/home/admindocuments/AdminDocuments.vue'),
-          meta: { title: '搜引管理 - 文献管理系统' },
+          meta: { title: '全部文献 - 文献管理系统' },
         },
       ],
     },
