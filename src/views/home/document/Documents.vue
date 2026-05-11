@@ -2,12 +2,10 @@
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Delete, Plus, DocumentCopy, View } from '@element-plus/icons-vue'
-// 更新了 api/paper.ts，增加了导师接口
 import {
   searchPapers,
   deletePaper,
   uploadPaperApi,
-  // 补充这些导师专用接口调用
   getMentorStudentsPapers,
   searchMentorStudentsPapersByKeyword,
   searchMentorStudentsPapersByStudent,
@@ -18,12 +16,11 @@ import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/es/components/message/style/css'
 
 // --- 用户角色判定 ---
-// 从 sessionStorage 获取后直接定义为 ref，
 const getUserRole = () => {
   const userInfoStr = sessionStorage.getItem('user_info')
   if (userInfoStr) {
     try {
-      const userInfo = JSON.parse(userInfoStr) // 将字符串转回 JSON 对象
+      const userInfo = JSON.parse(userInfoStr)
       return userInfo.role || 'STUDENT'
     } catch (e) {
       console.error('解析用户信息失败', e)
@@ -36,16 +33,35 @@ const getUserRole = () => {
 const userRole = ref(getUserRole())
 const isMentor = computed(() => userRole.value === 'MENTOR')
 
-// --- 表格1：个人文献 (所有角色可见) ---
+// --- 分页通用配置 ---
+const pageSize = ref(10)
+
+// --- 表格1：个人文献 ---
 const loading = ref(false)
 const searchQuery = ref('')
 const tableData = ref([])
+const currentPage = ref(1)
+
+// 计算当前页显示的个人数据
+const pagedTableData = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return tableData.value.slice(start, end)
+})
 
 // --- 表格2：学生文献 (仅导师可见) ---
 const studentLoading = ref(false)
 const studentSearchQuery = ref('')
-const studentSearchType = ref('keyword') // 'keyword' 或 'name'
+const studentSearchType = ref('keyword')
 const studentTableData = ref([])
+const studentCurrentPage = ref(1)
+
+// 计算当前页显示的学生数据
+const pagedStudentData = computed(() => {
+  const start = (studentCurrentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return studentTableData.value.slice(start, end)
+})
 
 // 加载个人数据
 const loadData = async () => {
@@ -53,6 +69,7 @@ const loadData = async () => {
   try {
     const res = await searchPapers(searchQuery.value)
     tableData.value = res.data
+    currentPage.value = 1 // 搜索后重置到第一页
   } catch (error) {
     ElMessage.error('获取个人文献失败')
   } finally {
@@ -74,6 +91,7 @@ const loadStudentData = async () => {
       res = await searchMentorStudentsPapersByStudent(studentSearchQuery.value)
     }
     studentTableData.value = res.data
+    studentCurrentPage.value = 1 // 重置到第一页
   } catch (error) {
     console.error(error)
     ElMessage.error('获取学生文献失败')
@@ -85,19 +103,13 @@ const loadStudentData = async () => {
 // 复制引文
 const copyCitation = (citation: string) => {
   if (!citation) return ElMessage.warning('暂无引文信息')
-
-  // 创建隐藏 input
   const input = document.createElement('textarea')
   input.value = citation
   document.body.appendChild(input)
   input.select()
-
   try {
-    const successful = document.execCommand('copy')
-    if (successful) {
+    if (document.execCommand('copy')) {
       ElMessage.success('引文已复制')
-    } else {
-      throw new Error()
     }
   } catch (err) {
     ElMessage.error('复制失败')
@@ -113,7 +125,7 @@ const showCitation = (row: any) => {
   })
 }
 
-// 删除 (仅限个人表格)
+// 删除
 const handleDelete = (row: any) => {
   ElMessageBox.confirm(`确定要删除文献《${row.paperName}》吗？`, '警告', {
     type: 'warning',
@@ -128,7 +140,7 @@ const handleDelete = (row: any) => {
   })
 }
 
-// 上传逻辑保持不变
+// 上传逻辑
 const uploadVisible = ref(false)
 const fileList = ref<UploadUserFile[]>([])
 const uploading = ref(false)
@@ -164,9 +176,7 @@ onMounted(() => {
     <el-card shadow="never" class="table-card">
       <div class="custom-header">
         <div class="title-box">
-          <div class="main-title">我的</div>
-          <div class="main-title">文献</div>
-          <div class="main-title">库</div>
+          <div class="main-title">我的文献</div>
         </div>
         <div class="header-main">
           <div class="search-bar">
@@ -186,7 +196,13 @@ onMounted(() => {
             </el-button>
           </div>
 
-          <el-table :data="tableData" v-loading="loading" border stripe style="margin-top: 15px">
+          <el-table
+            :data="pagedTableData"
+            v-loading="loading"
+            border
+            stripe
+            style="margin-top: 15px"
+          >
             <el-table-column
               prop="paperName"
               label="文献名称"
@@ -219,6 +235,16 @@ onMounted(() => {
               </template>
             </el-table-column>
           </el-table>
+
+          <div class="pagination-container">
+            <el-pagination
+              v-model:current-page="currentPage"
+              :page-size="pageSize"
+              layout="total, prev, pager, next"
+              :total="tableData.length"
+              background
+            />
+          </div>
         </div>
       </div>
     </el-card>
@@ -226,8 +252,7 @@ onMounted(() => {
     <el-card v-if="isMentor" shadow="never" class="table-card" style="margin-top: 20px">
       <div class="custom-header">
         <div class="title-box mentor-title">
-          <div class="main-title">学生</div>
-          <div class="main-title">文献</div>
+          <div class="main-title">学生文献</div>
         </div>
         <div class="header-main">
           <div class="search-bar">
@@ -251,7 +276,7 @@ onMounted(() => {
           </div>
 
           <el-table
-            :data="studentTableData"
+            :data="pagedStudentData"
             v-loading="studentLoading"
             border
             stripe
@@ -287,6 +312,16 @@ onMounted(() => {
               </template>
             </el-table-column>
           </el-table>
+
+          <div class="pagination-container">
+            <el-pagination
+              v-model:current-page="studentCurrentPage"
+              :page-size="pageSize"
+              layout="total, prev, pager, next"
+              :total="studentTableData.length"
+              background
+            />
+          </div>
         </div>
       </div>
     </el-card>
@@ -344,5 +379,10 @@ onMounted(() => {
 }
 .kw-tag {
   margin-right: 5px;
+}
+.pagination-container {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
 }
 </style>
