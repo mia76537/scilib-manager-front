@@ -5,6 +5,18 @@ export const searchPapers = (keyword: string) =>
 
 export const deletePaper = (id: number) => service.delete(`/papers/${id}`)
 
+/**
+ * 下载文献
+ * @param paperId 文献ID
+ * @param userId 当前用户ID（后端校验权限需要）
+ */
+export const downloadPaperApi = (paperId: number, userId: string) => {
+  return service.get(`/papers/${paperId}/download`, {
+    params: { userId },
+    responseType: 'blob', // 必须指定响应类型为 blob
+  })
+}
+
 export const uploadPaperApi = (formData: FormData) => {
   return service.post('/papers/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

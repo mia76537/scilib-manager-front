@@ -174,7 +174,6 @@ const currentTargetData = ref([])
         <el-button type="primary" :icon="Plus" @click="handleAdd"> 新增用户 </el-button>
       </div>
     </el-card>
-    <pre>{{ userRole }}</pre>
     <div class="table-sections" v-loading="loading">
       <div class="section-block">
         <div class="section-block" v-if="showAdminSection">

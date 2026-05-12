@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { ref, onMounted, reactive } from 'vue'
+import { ref, onMounted, reactive, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Delete, View, Check, Promotion } from '@element-plus/icons-vue'
+import { Search, Delete, View, Check, Promotion, Edit } from '@element-plus/icons-vue'
 import 'element-plus/dist/index.css'
 import {
   getRequests,
   updateRequestStatus,
   deleteRequest,
   getRequestDetail,
+  submitCitationResults, // 需在 citationRequest.ts 中定义
 } from '@/api/citationRequest'
 
-// 状态与查询
+// --- 基础状态 ---
 const loading = ref(false)
 const query = reactive({
   status: '',
@@ -19,75 +20,19 @@ const query = reactive({
 })
 const tableData = ref([])
 
-// 详情抽屉
+// --- 详情与录入对话框状态 ---
 const drawerVisible = ref(false)
 const detailData = ref<any>(null)
 const detailLoading = ref(false)
 
-// 定义状态配置映射
-const STATUS_MAP: Record<string, { label: string; type: string }> = {
-  PENDING: { label: '待处理', type: 'info' },
-  PROCESSING: { label: '处理中', type: 'warning' },
-  COMPLETED: { label: '已完成', type: 'success' },
-}
+const resultDialogVisible = ref(false)
+const submitLoading = ref(false)
 
-// 加载列表 (对接 getRequests)
-const loadData = async () => {
-  loading.value = true
-  try {
-    const res = await getRequests(query)
+// 录入数据存储结构: { itemId: { criteriaKey: { value: number, sn: string } } }
+const editForm = reactive<Record<number, any>>({})
 
-    tableData.value = res.data
-  } catch (error) {
-    ElMessage.error('获取申请列表失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-// 查看详情 (对接 getRequestDetail)
-const handleViewDetail = async (serialNumber: string) => {
-  drawerVisible.value = true
-  detailLoading.value = true
-  try {
-    // 对应后端 @GetMapping("/serial/{serialNumber}")
-    const res = await getRequestDetail(serialNumber)
-    detailData.value = res.data
-  } finally {
-    detailLoading.value = false
-  }
-}
-
-// 推进/更新状态 (对接 updateStatus)
-const handleUpdateStatus = async (serialNumber: string, nextStatus: string) => {
-  try {
-    await updateRequestStatus(serialNumber, nextStatus)
-    ElMessage.success(`状态已更新为: ${nextStatus}`)
-    loadData()
-  } catch (error) {
-    ElMessage.error('操作失败')
-  }
-}
-
-// 删除请求 (对接 deleteRequest)
-const handleDelete = (row: any) => {
-  ElMessageBox.confirm(`确定要删除流水号为 ${row.serialNumber} 的请求吗？`, '警告', {
-    type: 'warning',
-    confirmButtonClass: 'el-button--danger',
-  }).then(async () => {
-    try {
-      await deleteRequest(row.serialNumber)
-      ElMessage.success('删除成功')
-      loadData()
-    } catch (error) {
-      ElMessage.error('删除失败')
-    }
-  })
-}
-
-onMounted(() => loadData())
-
-const CRITERIA_LABELS: Record<string, string> = {
+// 指标 Key 到 中文 Label 的映射（需对应后端 CitationCriteria 字段）
+const CRITERIA_MAP: Record<string, string> = {
   ssciIdx: 'SSCI收录',
   scieIdx: 'SCIE收录',
   ahciIdx: 'AHCI收录',
@@ -117,23 +62,141 @@ const CRITERIA_LABELS: Record<string, string> = {
   cssciExtendedSource: 'CSSCI扩展版',
   pekingUniversityCoreJournals: '北大核心',
 }
+
+// 状态映射
+const STATUS_MAP: Record<string, { label: string; type: string }> = {
+  PENDING: { label: '待处理', type: 'info' },
+  PROCESSING: { label: '处理中', type: 'warning' },
+  COMPLETED: { label: '已完成', type: 'success' },
+}
+
+// --- 计算属性：提取当前申请单勾选的指标 ---
+const activeCriteriaColumns = computed(() => {
+  if (!detailData.value?.citationCriteria) return []
+  return Object.entries(detailData.value.citationCriteria)
+    .filter(([key, val]) => val === true && CRITERIA_MAP[key])
+    .map(([key]) => ({ key, label: CRITERIA_MAP[key] }))
+})
+
+// --- 逻辑方法 ---
+
+const loadData = async () => {
+  loading.value = true
+  try {
+    const res = await getRequests(query)
+    tableData.value = res.data
+  } catch (error) {
+    ElMessage.error('获取申请列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleViewDetail = async (serialNumber: string) => {
+  detailLoading.value = true
+  drawerVisible.value = true
+  try {
+    const res = await getRequestDetail(serialNumber)
+    detailData.value = res.data
+  } catch (error) {
+    ElMessage.error('获取详情失败')
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+// 打开录入对话框并初始化数据
+const openResultEditor = () => {
+  if (!detailData.value) return
+
+  // 初始化编辑表单
+  detailData.value.citationItems.forEach((item: any) => {
+    editForm[item.id] = {}
+    activeCriteriaColumns.value.forEach((col) => {
+      // 查找是否已有结果，如有则回显
+      const existing = item.results?.find((r: any) => r.criteriaKey === col.key)
+      editForm[item.id][col.key] = {
+        value: existing?.value || 0,
+        specificAccessionNumber: existing?.specificAccessionNumber || '',
+      }
+    })
+  })
+  resultDialogVisible.value = true
+}
+
+// 提交录入结果
+const handleSubmitResults = async () => {
+  submitLoading.value = true
+  const resultsPayload: any[] = []
+
+  Object.keys(editForm).forEach((itemId) => {
+    Object.keys(editForm[itemId]).forEach((criteriaKey) => {
+      const data = editForm[itemId][criteriaKey]
+      resultsPayload.push({
+        itemId: Number(itemId),
+        criteriaKey,
+        value: data.value,
+        specificAccessionNumber: data.specificAccessionNumber,
+      })
+    })
+  })
+
+  try {
+    await submitCitationResults(detailData.value.serialNumber, {
+      serialNumber: detailData.value.serialNumber,
+      results: resultsPayload,
+    })
+    ElMessage.success('结果保存成功')
+    resultDialogVisible.value = false
+    // 重新拉取详情以刷新页面显示
+    handleViewDetail(detailData.value.serialNumber)
+  } catch (error) {
+    ElMessage.error('保存失败')
+  } finally {
+    submitLoading.value = false
+  }
+}
+
+const handleUpdateStatus = async (serialNumber: string, status: string) => {
+  try {
+    await updateRequestStatus(serialNumber, status)
+    ElMessage.success('状态更新成功')
+    loadData()
+    if (drawerVisible.value) handleViewDetail(serialNumber)
+  } catch (error) {
+    ElMessage.error('更新失败')
+  }
+}
+
+const handleDelete = (serialNumber: string) => {
+  ElMessageBox.confirm('确定要删除该申请吗？此操作不可撤销', '提示', {
+    type: 'warning',
+  }).then(async () => {
+    await deleteRequest(serialNumber)
+    ElMessage.success('删除成功')
+    loadData()
+    drawerVisible.value = false
+  })
+}
+
+onMounted(loadData)
 </script>
 
 <template>
   <div class="admin-container">
-    <el-card shadow="never" class="filter-card">
-      <el-form :inline="true" :model="query" class="search-form">
+    <el-card class="filter-card">
+      <el-form :inline="true" :model="query">
         <el-form-item label="流水号">
           <el-input v-model="query.serialNumber" placeholder="输入流水号" clearable />
         </el-form-item>
-        <el-form-item label="申请人ID">
-          <el-input v-model="query.requesterId" placeholder="用户ID" clearable />
-        </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 150px">
-            <el-option label="待处理" value="PENDING" />
-            <el-option label="处理中" value="PROCESSING" />
-            <el-option label="已完成" value="COMPLETED" />
+          <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 120px">
+            <el-option
+              v-for="(val, key) in STATUS_MAP"
+              :key="key"
+              :label="val.label"
+              :value="key"
+            />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -142,120 +205,151 @@ const CRITERIA_LABELS: Record<string, string> = {
       </el-form>
     </el-card>
 
-    <el-table :data="tableData" v-loading="loading" border stripe class="mt-4">
-      <el-table-column prop="serialNumber" label="流水号" width="180" fixed />
+    <el-table :data="tableData" v-loading="loading" class="mt-4" border stripe>
+      <el-table-column prop="serialNumber" label="流水号" width="180" />
       <el-table-column prop="requesterId" label="申请人ID" width="120" />
-      <el-table-column prop="createTime" label="申请时间" width="180" />
-      <el-table-column label="状态" width="120">
+      <el-table-column label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="STATUS_MAP[row.status]?.type || 'info'">
-            {{ STATUS_MAP[row.status]?.label || row.status }}
-          </el-tag>
+          <el-tag :type="STATUS_MAP[row.status]?.type">{{ STATUS_MAP[row.status]?.label }}</el-tag>
         </template>
       </el-table-column>
-
-      <el-table-column label="操作" min-width="250" fixed="right">
+      <el-table-column prop="createTime" label="申请时间" width="180" />
+      <el-table-column label="操作">
         <template #default="{ row }">
           <el-button size="small" :icon="View" @click="handleViewDetail(row.serialNumber)"
             >详情</el-button
           >
-
-          <el-dropdown
-            trigger="click"
-            class="ml-2"
-            @command="(s: string) => handleUpdateStatus(row.serialNumber, s)"
-          >
-            <el-button size="small" type="success" :icon="Promotion">推进状态</el-button>
+          <el-dropdown class="ml-2" trigger="click">
+            <el-button size="small" type="warning" :icon="Promotion">推进</el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="PROCESSING">设为处理中</el-dropdown-item>
-                <el-dropdown-item command="COMPLETED">设为已完成</el-dropdown-item>
+                <el-dropdown-item @click="handleUpdateStatus(row.serialNumber, 'PROCESSING')"
+                  >设为处理中</el-dropdown-item
+                >
+                <el-dropdown-item @click="handleUpdateStatus(row.serialNumber, 'COMPLETED')"
+                  >设为已完成</el-dropdown-item
+                >
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-
           <el-button
             size="small"
             type="danger"
             :icon="Delete"
-            @click="handleDelete(row)"
             class="ml-2"
+            @click="handleDelete(row.serialNumber)"
             >删除</el-button
           >
         </template>
       </el-table-column>
     </el-table>
 
-    <el-drawer v-model="drawerVisible" title="查收查引请求详情" size="600px">
+    <el-drawer v-model="drawerVisible" title="申请详情" size="60%" destroy-on-close>
       <div v-if="detailData" v-loading="detailLoading" class="detail-content">
-        <h3>基本信息</h3>
-        <el-descriptions :column="1" border>
-          <el-descriptions-item label="流水号">{{ detailData.serialNumber }}</el-descriptions-item>
-          <el-descriptions-item label="申请人ID">{{ detailData.requesterId }}</el-descriptions-item>
-          <el-descriptions-item label="当前状态">
-            <el-tag size="small">{{ detailData.status }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="申请时间">{{ detailData.createTime }}</el-descriptions-item>
-        </el-descriptions>
-
-        <el-divider />
-
-        <h3>检索标准</h3>
-        <div class="criteria-container" v-if="detailData.citationCriteria">
-          <template v-for="(label, key) in CRITERIA_LABELS" :key="key">
-            <el-tag
-              v-if="detailData.citationCriteria[key]"
-              type="info"
-              class="mr-2 mb-2"
-              effect="plain"
+        <div class="detail-header">
+          <el-alert
+            :title="`流水号：${detailData.serialNumber}`"
+            type="info"
+            :closable="false"
+            show-icon
+          />
+          <div class="header-btns">
+            <el-button type="primary" :icon="Edit" @click="openResultEditor"
+              >录入检索结果</el-button
             >
-              {{ label }}
-            </el-tag>
-          </template>
-
-          <span
-            v-if="!Object.keys(CRITERIA_LABELS).some((key) => detailData.citationCriteria[key])"
-            class="text-gray"
-          >
-            未选择任何检索标准
-          </span>
+          </div>
         </div>
 
-        <el-divider />
+        <el-divider content-position="left">检索指标要求</el-divider>
+        <div class="criteria-tags">
+          <el-tag
+            v-for="col in activeCriteriaColumns"
+            :key="col.key"
+            effect="plain"
+            class="mr-2 mb-2"
+          >
+            {{ col.label }}
+          </el-tag>
+        </div>
 
-        <h3>论文条目 ({{ detailData.citationItems?.length || 0 }})</h3>
-        <div v-for="(item, idx) in detailData.citationItems" :key="idx" class="paper-item-wrapper">
-          <div class="paper-header">
-            <el-tag type="primary" effect="dark" size="small" class="mr-2">#{{ idx + 1 }}</el-tag>
-            <span class="paper-title">{{ item.title }}</span>
-          </div>
-
-          <el-descriptions :column="2" border size="small" class="mt-2">
-            <el-descriptions-item label="作者">
-              {{ item.authors }}
+        <el-divider content-position="left">论文清单</el-divider>
+        <div
+          v-for="(item, index) in detailData.citationItems"
+          :key="item.id"
+          class="paper-item-wrapper"
+        >
+          <div class="paper-index">#{{ index + 1 }}</div>
+          <el-descriptions :column="2" border size="small">
+            <el-descriptions-item label="标题" :span="2" label-class-name="desc-label">
+              <span class="text-bold">{{ item.title }}</span>
             </el-descriptions-item>
-            <el-descriptions-item label="发表年份">
-              {{ item.publicationYear }}
-            </el-descriptions-item>
-
-            <el-descriptions-item label="来源出版物" :span="2">
-              <span class="publication-name">{{ item.sourcePublications }}</span>
-            </el-descriptions-item>
-
-            <el-descriptions-item label="doi">
-              {{ item.doi || '-' }}
-            </el-descriptions-item>
-            <el-descriptions-item label="入藏号">
-              <code class="accession-code">{{ item.accessionNumber || 'N/A' }}</code>
-            </el-descriptions-item>
-
-            <el-descriptions-item label="备注" :span="2">
-              <span class="text-remark">{{ item.remark || '无备注' }}</span>
+            <el-descriptions-item label="作者">{{ item.authors }}</el-descriptions-item>
+            <el-descriptions-item label="来源出版物">{{
+              item.sourcePublications
+            }}</el-descriptions-item>
+            <el-descriptions-item label="出版年">{{ item.publicationYear }}</el-descriptions-item>
+            <el-descriptions-item label="DOI">{{ item.doi || 'N/A' }}</el-descriptions-item>
+            <el-descriptions-item label="已录结果" :span="2" v-if="item.results?.length">
+              <el-tag
+                v-for="res in item.results"
+                :key="res.criteriaKey"
+                size="small"
+                type="success"
+                class="mr-1"
+              >
+                {{ CRITERIA_MAP[res.criteriaKey] }}: {{ res.value }}
+              </el-tag>
             </el-descriptions-item>
           </el-descriptions>
         </div>
       </div>
     </el-drawer>
+
+    <el-dialog v-model="resultDialogVisible" title="批量录入检索数据" width="85%" top="5vh">
+      <div v-if="detailData">
+        <el-table :data="detailData.citationItems" border max-height="500">
+          <el-table-column label="论文信息" min-width="250">
+            <template #default="{ row }">
+              <div class="cell-paper-info">
+                <p class="title">{{ row.title }}</p>
+                <p class="author">{{ row.authors }}</p>
+              </div>
+            </template>
+          </el-table-column>
+
+          <el-table-column
+            v-for="col in activeCriteriaColumns"
+            :key="col.key"
+            :label="col.label"
+            width="180"
+          >
+            <template #default="{ row }">
+              <div class="edit-cell">
+                <el-input-number
+                  v-model="editForm[row.id][col.key].value"
+                  :min="0"
+                  size="small"
+                  placeholder="数值"
+                  style="width: 100%"
+                />
+                <el-input
+                  v-model="editForm[row.id][col.key].specificAccessionNumber"
+                  size="small"
+                  placeholder="入藏号"
+                  class="mt-1"
+                />
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+      <template #footer>
+        <el-button @click="resultDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitLoading" @click="handleSubmitResults"
+          >保存全部结果</el-button
+        >
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -265,77 +359,74 @@ const CRITERIA_LABELS: Record<string, string> = {
   background-color: #f5f7fa;
   min-height: 100vh;
 }
-.filter-card {
-  border-radius: 8px;
-}
 .mt-4 {
   margin-top: 20px;
+}
+.mt-1 {
+  margin-top: 4px;
+}
+.mr-1 {
+  margin-right: 4px;
+}
+.mr-2 {
+  margin-right: 8px;
+}
+.mb-2 {
+  margin-bottom: 8px;
 }
 .ml-2 {
   margin-left: 8px;
 }
-.detail-content {
-  padding: 0 20px;
-}
-.paper-item {
-  padding: 10px;
-  border-bottom: 1px solid #eee;
-  font-size: 13px;
-}
 
-.criteria-container {
+.detail-header {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
 }
-
-.mb-2 {
-  margin-bottom: 8px;
-}
-
-.text-gray {
-  color: #909399;
-  font-size: 14px;
+.header-btns {
+  margin-left: 20px;
 }
 
 .paper-item-wrapper {
-  margin-bottom: 24px;
+  position: relative;
+  margin-bottom: 20px;
   padding: 15px;
-  background-color: #fff;
-  border: 1px solid #e4e7ed;
+  background: #fff;
+  border: 1px solid #ebeef5;
   border-radius: 4px;
 }
-
-.paper-header {
-  display: flex;
-  align-items: flex-start;
-  margin-bottom: 10px;
+.paper-index {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  font-size: 20px;
+  color: #f0f2f5;
+  font-weight: bold;
+  z-index: 0;
+}
+.text-bold {
+  font-weight: bold;
+  color: #303133;
+}
+.desc-label {
+  width: 100px;
+  background-color: #f9fafc;
 }
 
-.paper-title {
+.cell-paper-info .title {
   font-weight: bold;
-  font-size: 14px;
-  color: #303133;
+  margin: 0;
+  font-size: 13px;
   line-height: 1.4;
 }
-
-.accession-code {
-  background-color: #f4f4f5;
-  padding: 2px 4px;
-  border-radius: 3px;
+.cell-paper-info .author {
+  margin: 4px 0 0;
+  font-size: 12px;
   color: #909399;
-  font-family: monospace;
 }
 
-.text-remark {
-  color: #606266;
-  font-style: italic;
-}
-
-.mt-2 {
-  margin-top: 8px;
-}
-.mr-2 {
-  margin-right: 8px;
+.edit-cell {
+  padding: 5px 0;
 }
 </style>

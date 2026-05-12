@@ -53,3 +53,10 @@ export const getRequests = (params?: {
   serialNumber?: string
   requesterId?: string
 }) => service.get<any, any[]>('/citation-requests', { params })
+
+/**
+ * 6. 提交检索结果
+ * 后端接口：POST /api/citation-requests/serial/{serialNumber}/results
+ */
+export const submitCitationResults = (serialNumber: string, data: any) =>
+  service.post<any, any>(`/citation-requests/serial/${serialNumber}/results`, data)

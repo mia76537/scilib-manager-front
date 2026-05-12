@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Delete, Plus, DocumentCopy, View } from '@element-plus/icons-vue'
+import { Search, Delete, Plus, DocumentCopy, View, Download } from '@element-plus/icons-vue'
 import {
   searchPapers,
   deletePaper,
   uploadPaperApi,
+  downloadPaperApi,
   getMentorStudentsPapers,
   searchMentorStudentsPapersByKeyword,
   searchMentorStudentsPapersByStudent,
@@ -28,6 +29,13 @@ const getUserRole = () => {
     }
   }
   return 'STUDENT'
+}
+const getUserId = () => {
+  const userInfoStr = sessionStorage.getItem('user_info')
+  if (userInfoStr) {
+    return JSON.parse(userInfoStr).userId
+  }
+  return ''
 }
 
 const userRole = ref(getUserRole())
@@ -162,6 +170,35 @@ const submitUpload = async () => {
     uploading.value = false
   }
 }
+//下载逻辑
+const handleDownload = async (row: any) => {
+  try {
+    const userId = getUserId()
+    // 1. 请求后端获取二进制流
+    const response = await downloadPaperApi(row.id, userId)
+
+    // 2. 创建 Blob 对象
+    const blob = new Blob([response as any])
+
+    // 3. 创建临时下载链接
+    const link = document.createElement('a')
+    link.href = window.URL.createObjectURL(blob)
+
+    // 4. 设置下载的文件名（优先使用后端存的原始 paperName）
+    link.download = row.paperName || 'download.pdf'
+
+    // 5. 触发下载并释放内存
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(link.href)
+
+    ElMessage.success('开始下载...')
+  } catch (error) {
+    console.error('下载失败', error)
+    ElMessage.error('文件下载失败')
+  }
+}
 
 onMounted(() => {
   loadData()
@@ -227,8 +264,17 @@ onMounted(() => {
                 />
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="90" align="center">
+            <el-table-column label="操作" width="120" align="center">
               <template #default="scope">
+                <el-button
+                  size="small"
+                  type="primary"
+                  link
+                  :icon="Download"
+                  @click="handleDownload(scope.row)"
+                  >下载</el-button
+                >
+
                 <el-button size="small" type="danger" link @click="handleDelete(scope.row)"
                   >删除</el-button
                 >
@@ -300,9 +346,16 @@ onMounted(() => {
                 }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="引文" width="100" align="center">
+            <el-table-column label="操作" width="100" align="center">
               <template #default="scope">
                 <el-button size="small" :icon="View" circle @click="showCitation(scope.row)" />
+                <el-button
+                  size="small"
+                  type="primary"
+                  :icon="Download"
+                  circle
+                  @click="handleDownload(scope.row)"
+                />
                 <el-button
                   size="small"
                   :icon="DocumentCopy"
