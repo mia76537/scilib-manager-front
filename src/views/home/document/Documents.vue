@@ -10,6 +10,7 @@ import {
   getMentorStudentsPapers,
   searchMentorStudentsPapersByKeyword,
   searchMentorStudentsPapersByStudent,
+  updatePaperMetadata,
 } from '@/api/paper'
 import type { UploadUserFile } from 'element-plus'
 
@@ -200,6 +201,52 @@ const handleDownload = async (row: any) => {
   }
 }
 
+// 编辑对话框控制
+const editVisible = ref(false)
+const editLoading = ref(false)
+const editForm = ref({
+  id: 0,
+  paperName: '',
+  paperTitle: '',
+  paperAuthors: '',
+  keyWords: [] as string[],
+  keyWordsRaw: '', // 用于输入框临时存放以逗号分隔的字符串
+})
+
+// 打开编辑弹窗
+const handleEdit = (row: any) => {
+  editForm.value = {
+    ...row,
+    // 将数组转为字符串方便用户在输入框修改，后续提交再转回数组
+    keyWordsRaw: row.keyWords ? row.keyWords.join(', ') : '',
+  }
+  editVisible.value = true
+}
+
+// 提交修改
+const submitEdit = async () => {
+  editLoading.value = true
+  try {
+    // 将字符串切回数组并去除空格
+    const updatedData = {
+      ...editForm.value,
+      keyWords: editForm.value.keyWordsRaw
+        .split(/[,，]/)
+        .map((s) => s.trim())
+        .filter((s) => s),
+    }
+
+    await updatePaperMetadata(editForm.value.id, updatedData)
+    ElMessage.success('元数据更新成功')
+    editVisible.value = false
+    loadData() // 刷新列表
+  } catch (error) {
+    ElMessage.error('更新失败')
+  } finally {
+    editLoading.value = false
+  }
+}
+
 onMounted(() => {
   loadData()
   if (isMentor.value) {
@@ -264,17 +311,14 @@ onMounted(() => {
                 />
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="120" align="center">
+            <el-table-column label="操作" width="180" align="center">
               <template #default="scope">
-                <el-button
-                  size="small"
-                  type="primary"
-                  link
-                  :icon="Download"
-                  @click="handleDownload(scope.row)"
+                <el-button size="small" type="primary" link @click="handleDownload(scope.row)"
                   >下载</el-button
                 >
-
+                <el-button size="small" type="primary" link @click="handleEdit(scope.row)"
+                  >编辑</el-button
+                >
                 <el-button size="small" type="danger" link @click="handleDelete(scope.row)"
                   >删除</el-button
                 >
@@ -397,6 +441,33 @@ onMounted(() => {
       </template>
     </el-dialog>
   </div>
+  <el-dialog v-model="editVisible" title="修改文献元数据" width="500px">
+    <el-form :model="editForm" label-width="80px">
+      <el-form-item label="文件名">
+        <el-input v-model="editForm.paperName" />
+      </el-form-item>
+      <el-form-item label="论文标题">
+        <el-input v-model="editForm.paperTitle" placeholder="AI 提取的标题" />
+      </el-form-item>
+      <el-form-item label="作者">
+        <el-input v-model="editForm.paperAuthors" />
+      </el-form-item>
+      <el-form-item label="关键词">
+        <el-input
+          v-model="editForm.keyWordsRaw"
+          placeholder="多个关键词请用逗号分隔"
+          type="textarea"
+        />
+        <div style="font-size: 12px; color: #909399; margin-top: 5px">
+          修改关键词将触发 AI 重新分析您的科研兴趣
+        </div>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="editVisible = false">取消</el-button>
+      <el-button type="primary" :loading="editLoading" @click="submitEdit">保存修改</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>

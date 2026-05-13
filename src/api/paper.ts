@@ -17,6 +17,14 @@ export const downloadPaperApi = (paperId: number, userId: string) => {
   })
 }
 
+/**
+ * 修改文献元数据
+ * @param id 文献ID
+ * @param data 包含需要修改的字段（paperName, keyWords, paperTitle 等）
+ */
+export const updatePaperMetadata = (id: number, data: any) =>
+  service.put(`/papers/${id}/metadata`, data)
+
 export const uploadPaperApi = (formData: FormData) => {
   return service.post('/papers/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
