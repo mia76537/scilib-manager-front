@@ -8,9 +8,13 @@ import {
   updateRequestStatus,
   deleteRequest,
   getRequestDetail,
-  submitCitationResults, // 需在 citationRequest.ts 中定义
+  submitCitationResults,
 } from '@/api/citationRequest'
-
+// 获取用户信息
+const storedUser = sessionStorage.getItem('user_info')
+const user = storedUser ? JSON.parse(storedUser) : { userName: '访客', role: 'GUEST' }
+// 权限判断逻辑：只有 ADMIN 角色才返回 true
+const isAdmin = computed(() => user.role === 'ADMIN')
 // --- 基础状态 ---
 const loading = ref(false)
 const query = reactive({
@@ -254,7 +258,7 @@ onMounted(loadData)
             show-icon
           />
           <div class="header-btns">
-            <el-button type="primary" :icon="Edit" @click="openResultEditor"
+            <el-button v-if="isAdmin" type="primary" :icon="Edit" @click="openResultEditor"
               >录入检索结果</el-button
             >
           </div>
