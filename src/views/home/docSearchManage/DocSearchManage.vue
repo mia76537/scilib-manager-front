@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, reactive, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Delete, View, Check, Promotion, Edit } from '@element-plus/icons-vue'
+import { Search, Delete, View, Check, Promotion, Edit, Download } from '@element-plus/icons-vue'
+import CitationReport from '@/utils/CitationReport.vue' // 确保路径正确
 import 'element-plus/dist/index.css'
 import {
   getRequests,
@@ -10,11 +11,14 @@ import {
   getRequestDetail,
   submitCitationResults,
 } from '@/api/citationRequest'
+
 // 获取用户信息
 const storedUser = sessionStorage.getItem('user_info')
 const user = storedUser ? JSON.parse(storedUser) : { userName: '访客', role: 'GUEST' }
+
 // 权限判断逻辑：只有 ADMIN 角色才返回 true
 const isAdmin = computed(() => user.role === 'ADMIN')
+
 // --- 基础状态 ---
 const loading = ref(false)
 const query = reactive({
@@ -27,15 +31,18 @@ const tableData = ref([])
 // --- 详情与录入对话框状态 ---
 const drawerVisible = ref(false)
 const detailData = ref<any>(null)
-const detailLoading = ref(false)
 
+// 用于引用 PDF 组件实例 (核心打通点)
+const pdfReportRef = ref<any>(null)
+
+const detailLoading = ref(false)
 const resultDialogVisible = ref(false)
 const submitLoading = ref(false)
 
 // 录入数据存储结构: { itemId: { criteriaKey: { value: number, sn: string } } }
 const editForm = reactive<Record<number, any>>({})
 
-// 指标 Key 到 中文 Label 的映射（需对应后端 CitationCriteria 字段）
+// 指标 Key 到 中文 Label 的映射
 const CRITERIA_MAP: Record<string, string> = {
   ssciIdx: 'SSCI收录',
   scieIdx: 'SCIE收录',
@@ -112,12 +119,9 @@ const handleViewDetail = async (serialNumber: string) => {
 // 打开录入对话框并初始化数据
 const openResultEditor = () => {
   if (!detailData.value) return
-
-  // 初始化编辑表单
   detailData.value.citationItems.forEach((item: any) => {
     editForm[item.id] = {}
     activeCriteriaColumns.value.forEach((col) => {
-      // 查找是否已有结果，如有则回显
       const existing = item.results?.find((r: any) => r.criteriaKey === col.key)
       editForm[item.id][col.key] = {
         value: existing?.value || 0,
@@ -132,7 +136,6 @@ const openResultEditor = () => {
 const handleSubmitResults = async () => {
   submitLoading.value = true
   const resultsPayload: any[] = []
-
   Object.keys(editForm).forEach((itemId) => {
     Object.keys(editForm[itemId]).forEach((criteriaKey) => {
       const data = editForm[itemId][criteriaKey]
@@ -144,7 +147,6 @@ const handleSubmitResults = async () => {
       })
     })
   })
-
   try {
     await submitCitationResults(detailData.value.serialNumber, {
       serialNumber: detailData.value.serialNumber,
@@ -152,12 +154,20 @@ const handleSubmitResults = async () => {
     })
     ElMessage.success('结果保存成功')
     resultDialogVisible.value = false
-    // 重新拉取详情以刷新页面显示
     handleViewDetail(detailData.value.serialNumber)
   } catch (error) {
     ElMessage.error('保存失败')
   } finally {
     submitLoading.value = false
+  }
+}
+
+// 核心打通方法：触发 PDF 下载
+const handleDownloadPDF = () => {
+  if (pdfReportRef.value) {
+    pdfReportRef.value.generatePdf()
+  } else {
+    ElMessage.warning('报告组件初始化中，请稍后')
   }
 }
 
@@ -257,10 +267,26 @@ onMounted(loadData)
             :closable="false"
             show-icon
           />
+
           <div class="header-btns">
-            <el-button v-if="isAdmin" type="primary" :icon="Edit" @click="openResultEditor"
-              >录入检索结果</el-button
+            <el-button
+              v-if="detailData.status === 'COMPLETED' || detailData.citationItems?.length"
+              type="success"
+              :icon="Download"
+              @click="handleDownloadPDF"
             >
+              导出报告 (PDF)
+            </el-button>
+
+            <el-button
+              v-if="isAdmin"
+              type="primary"
+              :icon="Edit"
+              @click="openResultEditor"
+              class="ml-2"
+            >
+              录入检索结果
+            </el-button>
           </div>
         </div>
 
@@ -306,6 +332,10 @@ onMounted(loadData)
             </el-descriptions-item>
           </el-descriptions>
         </div>
+
+        <div style="display: none">
+          <CitationReport ref="pdfReportRef" v-if="detailData" :report-data="detailData" />
+        </div>
       </div>
     </el-drawer>
 
@@ -320,7 +350,6 @@ onMounted(loadData)
               </div>
             </template>
           </el-table-column>
-
           <el-table-column
             v-for="col in activeCriteriaColumns"
             :key="col.key"
@@ -333,7 +362,6 @@ onMounted(loadData)
                   v-model="editForm[row.id][col.key].value"
                   :min="0"
                   size="small"
-                  placeholder="数值"
                   style="width: 100%"
                 />
                 <el-input
@@ -381,7 +409,6 @@ onMounted(loadData)
 .ml-2 {
   margin-left: 8px;
 }
-
 .detail-header {
   display: flex;
   justify-content: space-between;
@@ -389,9 +416,9 @@ onMounted(loadData)
   margin-bottom: 20px;
 }
 .header-btns {
-  margin-left: 20px;
+  display: flex;
+  align-items: center;
 }
-
 .paper-item-wrapper {
   position: relative;
   margin-bottom: 20px;
@@ -417,7 +444,6 @@ onMounted(loadData)
   width: 100px;
   background-color: #f9fafc;
 }
-
 .cell-paper-info .title {
   font-weight: bold;
   margin: 0;
@@ -429,7 +455,6 @@ onMounted(loadData)
   font-size: 12px;
   color: #909399;
 }
-
 .edit-cell {
   padding: 5px 0;
 }

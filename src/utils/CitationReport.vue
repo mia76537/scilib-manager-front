@@ -1,0 +1,119 @@
+<template>
+  <div id="pdf-content-wrapper" class="pdf-content">
+    <div class="report-container">
+      <h1 class="report-title">论文引证检索报告</h1>
+
+      <div class="meta-info">
+        <p><strong>流水号:</strong> {{ reportData.serialNumber }}</p>
+        <p><strong>申请人ID:</strong> {{ reportData.requesterId }}</p>
+        <p><strong>更新时间:</strong> {{ formatTime(reportData.updateTime) }}</p>
+      </div>
+
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th style="width: 6%">序号</th>
+            <th style="width: 44%">论文详细信息</th>
+            <th style="width: 25%">检索指标/次数</th>
+            <th style="width: 25%">入藏号</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template v-for="(item, index) in reportData.citationItems" :key="item.id">
+            <tr v-for="(res, rIdx) in item.results" :key="rIdx">
+              <td v-if="rIdx === 0" :rowspan="item.results.length" class="text-center">
+                {{ index + 1 }}
+              </td>
+              <td v-if="rIdx === 0" :rowspan="item.results.length">
+                <p class="paper-title">{{ item.title }}</p>
+                <p class="paper-detail">作者: {{ item.authors }}</p>
+                <p class="paper-detail">
+                  刊名: {{ item.sourcePublications }} ({{ item.publicationYear }})
+                </p>
+                <p v-if="item.doi" class="paper-detail">DOI: {{ item.doi }}</p>
+              </td>
+
+              <td class="text-center">{{ res.criteriaKey }}: {{ res.value }}</td>
+
+              <td class="text-center">
+                {{ res.specificAccessionNumber || '-' }}
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import html2pdf from 'html2pdf.js'
+
+interface ReportData {
+  serialNumber: string
+  requesterId: string
+  createTime: string
+  citationItems: any[]
+}
+
+const props = defineProps<{
+  reportData: ReportData
+}>()
+
+const generatePdf = () => {
+  const element = document.getElementById('pdf-content-wrapper')
+  const opt = {
+    margin: 10,
+    filename: `Report_${props.serialNumber}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+  }
+  html2pdf().set(opt).from(element).save()
+}
+
+const formatTime = (timeStr: string) => {
+  if (!timeStr) return 'N/A'
+  return new Date(timeStr).toLocaleString()
+}
+
+defineExpose({ generatePdf })
+</script>
+
+<style scoped>
+.pdf-content {
+  font-family: 'Microsoft YaHei', sans-serif;
+  color: #333;
+  padding: 20px;
+  background: white;
+}
+.report-title {
+  text-align: center;
+  font-size: 22px;
+  margin-bottom: 20px;
+}
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed; /* 固定布局防止溢出 */
+  word-break: break-all; /* 强制换行防止入藏号过长 */
+}
+.report-table th,
+.report-table td {
+  border: 1px solid #000; /* 加深边框颜色 */
+  padding: 6px;
+  font-size: 11px;
+  vertical-align: middle;
+}
+.text-center {
+  text-align: center;
+}
+.paper-title {
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+.paper-detail {
+  margin: 2px 0;
+  color: #666;
+}
+</style>
