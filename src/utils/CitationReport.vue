@@ -33,7 +33,7 @@
                 <p v-if="item.doi" class="paper-detail">DOI: {{ item.doi }}</p>
               </td>
 
-              <td class="text-center">{{ res.criteriaKey }}: {{ res.value }}</td>
+              <td class="text-center">{{ formatCriteria(res.criteriaKey) }}: {{ res.value }}</td>
 
               <td class="text-center">
                 {{ res.specificAccessionNumber || '-' }}
@@ -59,6 +59,42 @@ interface ReportData {
 const props = defineProps<{
   reportData: ReportData
 }>()
+
+const CRITERIA_LABELS: Record<string, string> = {
+  ssciIdx: 'SSCI收录',
+  scieIdx: 'SCIE收录',
+  ahciIdx: 'AHCI收录',
+  cpcisIdx: 'CPCI-S收录',
+  cpciSshIdx: 'CPCI-SSH收录',
+  eiCompendexIdx: 'EI Compendex收录',
+  cnkiIdx: 'CNKI收录',
+  wosCits: 'WOS引用',
+  ssciCits: 'SSCI引用',
+  scieCits: 'SCIE引用',
+  cnkiCits: 'CNKI引用',
+  wosRefs: 'WOS引文',
+  ssciRefs: 'SSCI引文',
+  scieRefs: 'SCIE引文',
+  cnkiRefs: 'CNKI引文',
+  woscNsc: 'WOS他引',
+  ssciNsc: 'SSCI他引',
+  scieNsc: 'SCIE他引',
+  cnkiNsc: 'CNKI他引',
+  esiHotTopics: 'ESI热点论文',
+  esiHighlyCited: 'ESI高被引',
+  casJournalRanking: '中科院分区',
+  jreJournalRanking: 'JCR分区',
+  jreImpactFactor: 'JCR影响因子',
+  cscdJournalSource: 'CSCD核心库',
+  cssciJournalSource: 'CSSCI来源期刊',
+  cssciExtendedSource: 'CSSCI扩展版',
+  pekingUniversityCoreJournals: '北大核心',
+}
+
+// 转换函数
+const formatCriteria = (key: string) => {
+  return CRITERIA_LABELS[key] || key
+}
 
 const generatePdf = () => {
   const element = document.getElementById('pdf-content-wrapper')
