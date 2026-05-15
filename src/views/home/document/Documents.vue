@@ -459,7 +459,7 @@ onMounted(() => {
           type="textarea"
         />
         <div style="font-size: 12px; color: #909399; margin-top: 5px">
-          修改关键词将触发 AI 重新分析您的科研兴趣
+          修改关键词将触发 AI 重新分析您的科研兴趣， 关键词以英文半角逗号隔开
         </div>
       </el-form-item>
     </el-form>
