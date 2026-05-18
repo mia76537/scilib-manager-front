@@ -207,6 +207,7 @@ const fetchDbPapers = async () => {
 const handleSelectPaper = (paper: any) => {
   if (activeItemIndex.value !== null) {
     const target = formData.items[activeItemIndex.value]
+    if (!target) return
 
     // 映射逻辑：将 Paper.java 的字段填入 CitationItemDTO 对应的字段
     target.title = paper.paperTitle

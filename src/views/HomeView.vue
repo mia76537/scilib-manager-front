@@ -117,21 +117,28 @@ const handleLogout = () => {
             <el-icon><HomeFilled /></el-icon>
             <span>首页概览</span>
           </el-menu-item>
-          <el-menu-item index="/home/profile">
+
+          <el-menu-item v-if="!isAdmin" index="/home/profile">
             <el-icon><User /></el-icon>
             <span>成果分析</span>
           </el-menu-item>
-          <el-menu-item index="/home/documents">
+
+          <el-menu-item v-if="!isAdmin" index="/home/documents">
             <el-icon><Files /></el-icon>
             <span>文献管理</span>
           </el-menu-item>
 
-          <el-menu-item v-if="isAdmin" index="/home/users">
+          <el-menu-item v-if="isAdmin" index="/home/AdminDocuments">
+            <el-icon><Files /></el-icon>
+            <span>全部文献</span>
+          </el-menu-item>
+
+          <el-menu-item v-if="isAdmin || isMentor" index="/home/users">
             <el-icon><UserFilled /></el-icon>
             <span>用户管理</span>
           </el-menu-item>
 
-          <el-menu-item v-else="isAdmin" index="/home/search">
+          <el-menu-item v-if="!isAdmin" index="/home/search">
             <el-icon><Search /></el-icon>
             <span>查收查引</span>
           </el-menu-item>

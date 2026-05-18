@@ -30,6 +30,24 @@ const tableData = ref([])
 
 // --- 详情与录入对话框状态 ---
 const drawerVisible = ref(false)
+/**
+ * detailData 的数据结构（来自 getRequestDetail 返回）：
+ * 对齐后端 CitationRequestDetailDTO，核心字段：
+ *   serialNumber: string          — 流水号
+ *   status: 'PENDING'|'PROCESSING'|'COMPLETED'
+ *   createTime / updateTime: string
+ *   requesterId: string
+ *   citationCriteria: Record<string, boolean>  — 勾选的检索指标
+ *   citationItems: Array<{
+ *     id: number                  — CitationItem 主键（后端 Long）
+ *     title, authors, sourcePublications, publicationYear, doi, accessionNumber, remark: string
+ *     results: Array<{
+ *       criteriaKey: string       — 指标键，如 "wosCits"
+ *       value: number             — 检索值（后端 Integer）
+ *       specificAccessionNumber: string
+ *     }>
+ *   }>
+ */
 const detailData = ref<any>(null)
 
 // 用于引用 PDF 组件实例 (核心打通点)
@@ -39,8 +57,17 @@ const detailLoading = ref(false)
 const resultDialogVisible = ref(false)
 const submitLoading = ref(false)
 
-// 录入数据存储结构: { itemId: { criteriaKey: { value: number, sn: string } } }
-const editForm = reactive<Record<number, any>>({})
+/**
+ * 录入数据存储结构（用于批量编辑对话框的 v-model 双向绑定）：
+ *   editForm[itemId][criteriaKey] = {
+ *     value: number,                     // 检索数值，对齐后端 CitationResult.value（Integer）
+ *     specificAccessionNumber: string    // 入藏号，对齐后端 CitationResult.specificAccessionNumber
+ *   }
+ *
+ * 注意：itemId 在 JS 对象中作为键时是 string，提交时通过 Number(itemId) 转回 number
+ * 对应后端 CitationItem.id（Long） 和 CitationResultSubmitDTO.ItemResultEntry.itemId（Long）
+ */
+const editForm = reactive<Record<string, any>>({})
 
 // 指标 Key 到 中文 Label 的映射
 const CRITERIA_MAP: Record<string, string> = {
@@ -95,9 +122,11 @@ const loadData = async () => {
   loading.value = true
   try {
     const res = await getRequests(query)
-    tableData.value = res.data
+    // 防御性检查：确保 tableData 始终是数组，防止 Element Plus 内部遍历报错
+    tableData.value = Array.isArray(res.data) ? res.data : []
   } catch (error) {
     ElMessage.error('获取申请列表失败')
+    tableData.value = []
   } finally {
     loading.value = false
   }
@@ -116,9 +145,16 @@ const handleViewDetail = async (serialNumber: string) => {
   }
 }
 
-// 打开录入对话框并初始化数据
+/**
+ * 打开录入对话框并初始化 editForm 数据：
+ * - 遍历每个 citationItem，以 item.id 为键建立 editForm[item.id]
+ * - 对每个勾选的 criteriaKey，回填已有的 results 值（value + specificAccessionNumber）
+ * - 若该指标尚无结果，默认 value=0、入藏号=空字符串
+ */
 const openResultEditor = () => {
   if (!detailData.value) return
+  // 清理上一次编辑的残留数据，防止 item 被删除后 editForm 中仍有旧键
+  Object.keys(editForm).forEach((key) => delete editForm[key])
   detailData.value.citationItems.forEach((item: any) => {
     editForm[item.id] = {}
     activeCriteriaColumns.value.forEach((col) => {
@@ -132,7 +168,12 @@ const openResultEditor = () => {
   resultDialogVisible.value = true
 }
 
-// 提交录入结果
+/**
+ * 提交录入结果：
+ * - 将 editForm 扁平化为 resultsPayload 数组
+ * - 每个元素：{ itemId: number, criteriaKey: string, value: number, specificAccessionNumber: string }
+ * - itemId 通过 Number() 转回数字，对接后端 CitationResultSubmitDTO.ItemResultEntry.itemId（Long）
+ */
 const handleSubmitResults = async () => {
   submitLoading.value = true
   const resultsPayload: any[] = []
@@ -343,7 +384,7 @@ onMounted(loadData)
     </el-drawer>
 
     <el-dialog v-model="resultDialogVisible" title="批量录入检索数据" width="85%" top="5vh">
-      <div v-if="detailData">
+      <div v-if="detailData?.citationItems?.length">
         <el-table :data="detailData.citationItems" border max-height="500">
           <el-table-column label="论文信息" min-width="250">
             <template #default="{ row }">
@@ -377,6 +418,9 @@ onMounted(loadData)
             </template>
           </el-table-column>
         </el-table>
+      </div>
+      <div v-else class="empty-dialog-hint">
+        <el-empty description="暂无文献数据，请先查看详情加载数据" />
       </div>
       <template #footer>
         <el-button @click="resultDialogVisible = false">取消</el-button>
@@ -460,5 +504,11 @@ onMounted(loadData)
 }
 .edit-cell {
   padding: 5px 0;
+}
+.empty-dialog-hint {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
 }
 </style>

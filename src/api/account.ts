@@ -12,7 +12,7 @@ import type { UserProfileDTO, PasswordUpdateDTO } from '@/types/user.ts'
  * 说明：userId 由后端从 RequestAttribute 获取，前端无需显式传递
  * 返回：Result<UserProfileDTO>
  */
-export const getMyProfile = () => service.get<any, UserProfileDTO>('/profile')
+export const getMyProfile = () => service.get<UserProfileDTO>('/profile')
 
 /**
  * 修改个人信息
@@ -20,7 +20,7 @@ export const getMyProfile = () => service.get<any, UserProfileDTO>('/profile')
  * 说明：传递更新后的个人资料 DTO
  * 返回：Result<string> (个人信息更新成功)
  */
-export const updateMyProfile = (data: UserProfileDTO) => service.put<any, string>('/profile', data)
+export const updateMyProfile = (data: UserProfileDTO) => service.put<string>('/profile', data)
 
 /**
  * 修改密码
@@ -29,4 +29,4 @@ export const updateMyProfile = (data: UserProfileDTO) => service.put<any, string
  * 返回：Result<string> (密码修改成功)
  */
 export const updatePassword = (data: PasswordUpdateDTO) =>
-  service.post<any, string>('/profile/password', data)
+  service.post<string>('/profile/password', data)
