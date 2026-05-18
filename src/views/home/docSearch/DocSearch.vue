@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import 'element-plus/dist/index.css'
 import { User, Search, Document } from '@element-plus/icons-vue'
 import { createRequest } from '@/api/citationRequest'
 import { searchPapers } from '@/api/paper'
+import { CRITERIA_LABELS } from '@/types/CRITERIA_LABELS'
 
 // +定义收录/引用/指标的类型
 interface Criteria {
@@ -103,38 +104,60 @@ const formData = reactive<FormData>({
   ],
 })
 
-// 映射表
-const labels: Record<keyof Criteria, string> = {
-  ssciIdx: 'SSCI 收录',
-  scieIdx: 'SCIE 收录',
-  ahciIdx: 'A&HCI 收录',
-  cpcisIdx: 'CPCI-S 收录',
-  cpciSshIdx: 'CPCI-SSH 收录',
-  eiCompendexIdx: 'EI 收录',
-  cnkiIdx: '知网收录',
-  wosCits: 'WOS 引用',
-  ssciCits: 'SSCI 引用',
-  scieCits: 'SCIE 引用',
-  cnkiCits: '知网引用',
-  wosRefs: 'WOS 引文',
-  ssciRefs: 'SSCI 引文',
-  scieRefs: 'SCIE 引文',
-  cnkiRefs: '知网引文',
-  woscNsc: 'WOS 他引',
-  ssciNsc: 'SSCI 他引',
-  scieNsc: 'SCIE 他引',
-  cnkiNsc: '知网他引',
-  esiHotTopics: 'ESI 热点论文',
-  esiHighlyCited: 'ESI 高被引',
-  casJournalRanking: '中科院分区',
-  jreJournalRanking: 'JCR 分区',
-  jreImpactFactor: 'JCR 影响因子',
-  cscdJournalSource: 'CSCD 期刊来源',
-  cssciJournalSource: 'CSSCI 期刊来源',
-  cssciExtendedSource: 'CSSCI 扩展',
-  pekingUniversityCoreJournals: '北大核心',
+// 将 27 个指标按语义分为 5 组
+const criteriaGroups = computed(() => [
+  {
+    title: '数据库收录情况',
+    color: '#409eff',
+    keys: [
+      'ssciIdx',
+      'scieIdx',
+      'ahciIdx',
+      'cpcisIdx',
+      'cpciSshIdx',
+      'eiCompendexIdx',
+      'cnkiIdx',
+    ] as (keyof Criteria)[],
+  },
+  {
+    title: '引用情况',
+    color: '#67c23a',
+    keys: ['wosCits', 'ssciCits', 'scieCits', 'cnkiCits'] as (keyof Criteria)[],
+  },
+  {
+    title: '引文情况',
+    color: '#e6a23c',
+    keys: ['wosRefs', 'ssciRefs', 'scieRefs', 'cnkiRefs'] as (keyof Criteria)[],
+  },
+  {
+    title: '他引情况',
+    color: '#f56c6c',
+    keys: ['woscNsc', 'ssciNsc', 'scieNsc', 'cnkiNsc'] as (keyof Criteria)[],
+  },
+  {
+    title: '其他拓展指标',
+    color: '#909399',
+    keys: [
+      'esiHotTopics',
+      'esiHighlyCited',
+      'casJournalRanking',
+      'jreJournalRanking',
+      'jreImpactFactor',
+      'cscdJournalSource',
+      'cssciJournalSource',
+      'cssciExtendedSource',
+      'pekingUniversityCoreJournals',
+    ] as (keyof Criteria)[],
+  },
+])
+
+// 全选/取消全选某组
+const toggleGroup = (keys: (keyof Criteria)[]) => {
+  const allChecked = keys.every((k) => formData.criteria[k])
+  keys.forEach((k) => {
+    formData.criteria[k] = !allChecked
+  })
 }
-const formatLabel = (key: keyof Criteria): string => labels[key] || key
 
 const addItem = (): void => {
   formData.items.push({
@@ -166,11 +189,11 @@ const openPaperPicker = async (index: number) => {
   await fetchDbPapers() // 初始打开时获取全部
 }
 
-// 3. 调用你已有的 searchPapers 接口
+// 3. 调用已有的 searchPapers 接口
 const fetchDbPapers = async () => {
   searchLoading.value = true
   try {
-    // 直接使用你 paper.ts 里的接口，传入关键词（为空则查全量）
+    // 直接使用 paper.ts 里的接口，传入关键词（为空则查全量）
     const res: any = await searchPapers(dbSearchKeyword.value)
     if (res.code === 200) {
       dbPapers.value = res.data
@@ -180,7 +203,7 @@ const fetchDbPapers = async () => {
   }
 }
 
-// 4. 核心：将 Paper 实体字段映射到 CitationItemDTO 字段
+// 4. 将 Paper 实体字段映射到 CitationItemDTO 字段
 const handleSelectPaper = (paper: any) => {
   if (activeItemIndex.value !== null) {
     const target = formData.items[activeItemIndex.value]
@@ -250,17 +273,30 @@ const submitForm = async () => {
           <div class="section-title">
             <el-icon><Search /></el-icon> 检索标准 (Criteria)
           </div>
-          <div class="criteria-wrapper">
-            <div class="criteria-grid">
-              <el-checkbox
-                v-for="(val, key) in formData.criteria"
-                :key="key"
-                v-model="formData.criteria[key]"
-                border
-                class="criteria-item"
-              >
-                {{ formatLabel(key) }}
-              </el-checkbox>
+          <div class="criteria-groups">
+            <div
+              v-for="group in criteriaGroups"
+              :key="group.title"
+              class="criteria-group-card"
+              :style="{ borderLeftColor: group.color }"
+            >
+              <div class="group-header">
+                <span class="group-title">{{ group.title }}</span>
+                <el-button type="primary" link size="small" @click="toggleGroup(group.keys)">
+                  全选 / 取消
+                </el-button>
+              </div>
+              <div class="group-checkboxes">
+                <el-checkbox
+                  v-for="key in group.keys"
+                  :key="key"
+                  v-model="formData.criteria[key]"
+                  border
+                  size="small"
+                >
+                  {{ CRITERIA_LABELS[key] }}
+                </el-checkbox>
+              </div>
             </div>
           </div>
         </section>
@@ -439,25 +475,44 @@ const submitForm = async () => {
   margin-left: 10px;
 }
 
-/* 检索标准网格 */
-.criteria-wrapper {
-  background: #fcfcfc;
-  padding: 20px;
-  border-radius: 12px;
-  border: 1px solid #f0f0f0;
-}
-.criteria-grid {
+/* 检索标准分组卡片 */
+.criteria-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
 }
-.criteria-item {
-  margin-left: 0 !important;
-  background: white;
-  transition: all 0.3s;
+
+.criteria-group-card {
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-left: 4px solid #409eff;
+  border-radius: 8px;
+  padding: 16px;
+  transition: box-shadow 0.3s;
 }
-.criteria-item:hover {
-  border-color: #409eff;
+.criteria-group-card:hover {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #ebeef5;
+}
+
+.group-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #303133;
+}
+
+.group-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* 论文条目卡片 */

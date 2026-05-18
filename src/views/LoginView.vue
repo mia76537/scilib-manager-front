@@ -66,7 +66,7 @@ const handleLogin = async () => {
     <el-card class="login-card" shadow="always" role="form" aria-labelledby="login-title">
       <template #header>
         <header class="login-header">
-          <h1 id="login-title">文献管理系统</h1>
+          <h1 id="login-title">科研管理系统</h1>
           <p>请验证您的身份以继续</p>
         </header>
       </template>

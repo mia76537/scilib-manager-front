@@ -36,7 +36,7 @@ const handleLogout = () => {
         <el-icon :size="20" class="logo-icon">
           <Files />
         </el-icon>
-        <span>文献管理系统</span>
+        <span>科研管理系统</span>
       </div>
       <div class="user-profile">
         <el-tag type="info" effect="plain" class="user-tag">

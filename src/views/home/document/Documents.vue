@@ -60,8 +60,8 @@ const pagedTableData = computed(() => {
 
 // --- 表格2：学生文献 (仅导师可见) ---
 const studentLoading = ref(false)
-const studentSearchQuery = ref('')
-const studentSearchType = ref('keyword')
+const studentNameQuery = ref('')
+const studentKeywordQuery = ref('')
 const studentTableData = ref([])
 const studentCurrentPage = ref(1)
 
@@ -91,14 +91,34 @@ const loadStudentData = async () => {
   if (!isMentor.value) return
   studentLoading.value = true
   try {
+    const hasName = !!studentNameQuery.value.trim()
+    const hasKeyword = !!studentKeywordQuery.value.trim()
     let res
-    if (!studentSearchQuery.value) {
+
+    if (!hasName && !hasKeyword) {
+      // 情况1：都为空 → 获取全部学生文献
       res = await getMentorStudentsPapers()
-    } else if (studentSearchType.value === 'keyword') {
-      res = await searchMentorStudentsPapersByKeyword(studentSearchQuery.value)
+    } else if (hasName && !hasKeyword) {
+      // 情况2：仅学生名 → 后端按学生名搜索
+      res = await searchMentorStudentsPapersByStudent(studentNameQuery.value.trim())
+    } else if (!hasName && hasKeyword) {
+      // 情况3：仅关键词 → 后端按关键词搜索
+      res = await searchMentorStudentsPapersByKeyword(studentKeywordQuery.value.trim())
     } else {
-      res = await searchMentorStudentsPapersByStudent(studentSearchQuery.value)
+      // 情况4：两者都有 → 后端按学生名搜，前端再按关键词过滤（AND 交集）
+      res = await searchMentorStudentsPapersByStudent(studentNameQuery.value.trim())
+      const kw = studentKeywordQuery.value.trim().toLowerCase()
+      res.data = res.data.filter((paper: any) => {
+        // 匹配 paperName
+        if (paper.paperName && paper.paperName.toLowerCase().includes(kw)) return true
+        // 匹配 keyWords 数组
+        if (paper.keyWords && Array.isArray(paper.keyWords)) {
+          return paper.keyWords.some((w: string) => w.toLowerCase().includes(kw))
+        }
+        return false
+      })
     }
+
     studentTableData.value = res.data
     studentCurrentPage.value = 1 // 重置到第一页
   } catch (error) {
@@ -347,22 +367,22 @@ onMounted(() => {
         <div class="header-main">
           <div class="search-bar">
             <el-input
-              v-model="studentSearchQuery"
-              placeholder="搜索学生或关键词..."
+              v-model="studentNameQuery"
+              placeholder="按学生姓名筛选"
               clearable
               @clear="loadStudentData"
               @keyup.enter="loadStudentData"
-            >
-              <template #prepend>
-                <el-select v-model="studentSearchType" style="width: 110px">
-                  <el-option label="文献关键词" value="keyword" />
-                  <el-option label="学生姓名" value="name" />
-                </el-select>
-              </template>
-              <template #append>
-                <el-button :icon="Search" @click="loadStudentData" />
-              </template>
-            </el-input>
+              style="width: 220px"
+            />
+            <el-input
+              v-model="studentKeywordQuery"
+              placeholder="按文献关键词筛选"
+              clearable
+              @clear="loadStudentData"
+              @keyup.enter="loadStudentData"
+              style="width: 220px"
+            />
+            <el-button type="primary" :icon="Search" @click="loadStudentData">搜索</el-button>
           </div>
 
           <el-table

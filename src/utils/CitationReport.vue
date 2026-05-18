@@ -97,10 +97,11 @@ const formatCriteria = (key: string) => {
 }
 
 const generatePdf = () => {
+  /* 生成 PDF 的核心函数，利用 html2pdf 将指定 DOM 元素转换为 PDF 并下载 */
   const element = document.getElementById('pdf-content-wrapper')
   const opt = {
     margin: 10,
-    filename: `Report_${props.serialNumber}.pdf`,
+    filename: `Report_${props.reportData.serialNumber}.pdf`,
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: { scale: 2, useCORS: true },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },

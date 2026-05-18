@@ -1,4 +1,6 @@
-const CRITERIA_LABELS: Record<string, string> = {
+import type { CitationCriteria } from './citation'
+
+export const CRITERIA_LABELS: Record<keyof CitationCriteria, string> = {
   ssciIdx: 'SSCI收录',
   scieIdx: 'SCIE收录',
   ahciIdx: 'AHCI收录',

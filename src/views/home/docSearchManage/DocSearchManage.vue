@@ -233,9 +233,12 @@ onMounted(loadData)
           <el-button size="small" :icon="View" @click="handleViewDetail(row.serialNumber)"
             >详情</el-button
           >
-          <el-dropdown class="ml-2" trigger="click">
+          <el-dropdown v-if="isAdmin" class="ml-2" trigger="click">
             <el-button size="small" type="warning" :icon="Promotion">推进</el-button>
             <template #dropdown>
+              <el-dropdown-item @click="handleUpdateStatus(row.serialNumber, 'PENDING')"
+                >设为待处理</el-dropdown-item
+              >
               <el-dropdown-menu>
                 <el-dropdown-item @click="handleUpdateStatus(row.serialNumber, 'PROCESSING')"
                   >设为处理中</el-dropdown-item

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue' // 1. 引入 computed
+import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { View, Search } from '@element-plus/icons-vue' // 引入搜索图标
-import { getAllPapersAdmin } from '@/api/paper'
+import { View, Search, Download } from '@element-plus/icons-vue'
+import { getAllPapersAdmin, downloadPaperApi } from '@/api/paper'
 
 import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/es/components/message/style/css'
@@ -10,24 +10,35 @@ import 'element-plus/es/components/message/style/css'
 const loading = ref(false)
 const tableData = ref([])
 
-// 2. 定义搜索关键词状态
-const searchQuery = ref('')
-const searchOwner = ref('')
+// ========== 三个独立搜索字段 ==========
+const searchPaperName = ref('') // 文献名关键词
+const searchUploaderName = ref('') // 上传者姓名
+const searchUploaderId = ref('') // 上传者ID
 
-// 3. 核心逻辑：计算过滤后的数据
+// ========== 前端三字段 AND 交集过滤 ==========
 const filteredTableData = computed(() => {
   return tableData.value.filter((item: any) => {
-    // 匹配文献名称（关键词）
-    const matchName = item.paperName?.toLowerCase().includes(searchQuery.value.toLowerCase())
+    // 条件1：文献名包含关键词（留空 = 不限制）
+    const matchPaper =
+      !searchPaperName.value ||
+      item.paperName?.toLowerCase().includes(searchPaperName.value.toLowerCase())
 
-    // 匹配上传者名称或ID
-    const ownerInfo = `${item.owner?.username || ''} ${item.owner?.userId || ''}`
-    const matchOwner = ownerInfo.toLowerCase().includes(searchOwner.value.toLowerCase())
+    // 条件2：上传者姓名匹配（留空 = 不限制）
+    const matchName =
+      !searchUploaderName.value ||
+      item.owner?.userName?.toLowerCase().includes(searchUploaderName.value.toLowerCase())
 
-    return matchName && matchOwner
+    // 条件3：上传者ID匹配（留空 = 不限制）
+    const matchId =
+      !searchUploaderId.value ||
+      item.owner?.userId?.toLowerCase().includes(searchUploaderId.value.toLowerCase())
+
+    // 三个条件取 AND 交集
+    return matchPaper && matchName && matchId
   })
 })
 
+// ========== 加载全库文献 ==========
 const loadAllData = async () => {
   loading.value = true
   try {
@@ -40,11 +51,39 @@ const loadAllData = async () => {
   }
 }
 
+// ========== 查看引文 ==========
 const showCitation = (row: any) => {
   ElMessageBox.alert(row.paperCitation || '暂无引文数据', '文献引文 (GB/T 7714)', {
     confirmButtonText: '关闭',
     customClass: 'citation-box',
   })
+}
+
+// ========== 下载文献（传入文献所有者的 userId） ==========
+const handleDownload = async (row: any) => {
+  try {
+    const ownerUserId = row.owner?.userId
+    if (!ownerUserId) {
+      ElMessage.error('无法获取文献所有者信息')
+      return
+    }
+
+    const response = await downloadPaperApi(row.id, ownerUserId)
+
+    const blob = new Blob([response as any])
+    const link = document.createElement('a')
+    link.href = window.URL.createObjectURL(blob)
+    link.download = row.paperName || 'download.pdf'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(link.href)
+
+    ElMessage.success('开始下载...')
+  } catch (error) {
+    console.error('下载失败', error)
+    ElMessage.error('文件下载失败')
+  }
 }
 
 onMounted(() => {
@@ -58,20 +97,28 @@ onMounted(() => {
       <template #header>
         <div class="header-container">
           <span style="font-weight: bold">全库文献管理 (管理员)</span>
+          <!-- 三个独立搜索框：AND 交集过滤 -->
           <div class="search-bar">
             <el-input
-              v-model="searchQuery"
-              placeholder="搜索文献名称..."
+              v-model="searchPaperName"
+              placeholder="文献名关键词..."
               :prefix-icon="Search"
               clearable
-              style="width: 220px; margin-right: 12px"
+              style="width: 200px; margin-right: 10px"
             />
             <el-input
-              v-model="searchOwner"
-              placeholder="搜索上传者..."
+              v-model="searchUploaderName"
+              placeholder="上传者姓名..."
               :prefix-icon="Search"
               clearable
-              style="width: 180px"
+              style="width: 160px; margin-right: 10px"
+            />
+            <el-input
+              v-model="searchUploaderId"
+              placeholder="上传者ID..."
+              :prefix-icon="Search"
+              clearable
+              style="width: 160px"
             />
           </div>
         </div>
@@ -81,14 +128,30 @@ onMounted(() => {
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="paperName" label="文献名称" min-width="200" />
 
-        <el-table-column label="上传者" width="150">
+        <!-- 拆分为两列：上传者姓名 + 上传者ID -->
+        <el-table-column label="上传者" width="120">
           <template #default="scope">
-            <el-tag type="info">{{ scope.row.owner?.username || scope.row.owner?.userId }}</el-tag>
+            {{ scope.row.owner?.userName || '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="150" align="center">
+        <el-table-column label="上传者ID" width="140">
+          <template #default="scope">
+            <el-tag type="info" size="small">{{ scope.row.owner?.userId || '-' }}</el-tag>
+          </template>
+        </el-table-column>
+
+        <!-- 操作列：查看引文 + 下载 -->
+        <el-table-column label="操作" width="200" align="center">
           <template #default="scope">
             <el-button size="small" :icon="View" @click="showCitation(scope.row)">查看</el-button>
+            <el-button
+              size="small"
+              type="primary"
+              :icon="Download"
+              @click="handleDownload(scope.row)"
+            >
+              下载
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -101,9 +164,13 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .search-bar {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .admin-docs-container {
   padding: 20px;
