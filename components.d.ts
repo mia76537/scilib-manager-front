@@ -11,6 +11,11 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    DocSearchDetailDrawer: typeof import('./src/components/docSearchManage/DocSearchDetailDrawer.vue')['default']
+    DocSearchEditForm: typeof import('./src/components/docSearchManage/DocSearchEditForm.vue')['default']
+    DocSearchTable: typeof import('./src/components/docSearchManage/DocSearchTable.vue')['default']
+    DocumentEditDialog: typeof import('./src/components/documents/DocumentEditDialog.vue')['default']
+    DocumentUploadDialog: typeof import('./src/components/documents/DocumentUploadDialog.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElAside: typeof import('element-plus/es')['ElAside']
     ElBadge: typeof import('element-plus/es')['ElBadge']
@@ -59,9 +64,14 @@ declare module 'vue' {
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ElUpload: typeof import('element-plus/es')['ElUpload']
     InterestProfileDisplay: typeof import('./src/components/InterestProfileDisplay.vue')['default']
+    PersonalDocumentTable: typeof import('./src/components/documents/PersonalDocumentTable.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    StudentDocumentTable: typeof import('./src/components/documents/StudentDocumentTable.vue')['default']
+    UserEditDialog: typeof import('./src/components/userManage/UserEditDialog.vue')['default']
     UserInterestProfile: typeof import('./src/components/UserInterestProfile.vue')['default']
+    UserProfileDrawer: typeof import('./src/components/userManage/UserProfileDrawer.vue')['default']
+    UserTable: typeof import('./src/components/userManage/UserTable.vue')['default']
   }
   export interface GlobalDirectives {
     vLoading: typeof import('element-plus/es')['ElLoadingDirective']

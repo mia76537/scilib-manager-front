@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue' // 引入 computed
+import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   HomeFilled,
@@ -12,18 +12,16 @@ import {
   List,
   TrendCharts,
 } from '@element-plus/icons-vue'
+import { useAuth } from '@/composables/useAuth'
+
 const router = useRouter()
 const route = useRoute()
 const isDrawerOpen = ref(false)
-// 获取用户信息
-const storedUser = sessionStorage.getItem('user_info')
-const user = storedUser ? JSON.parse(storedUser) : { userName: '访客', role: 'GUEST' }
-// 权限判断逻辑：只有 ADMIN 角色才返回 true
-const isAdmin = computed(() => user.role === 'ADMIN')
-const isMentor = computed(() => user.role === 'MENTOR')
+
+const { userName, role, isAdmin, isMentor, logout } = useAuth()
+
 const handleLogout = () => {
-  sessionStorage.removeItem('user_info')
-  sessionStorage.removeItem('auth_token')
+  logout()
   router.push('/')
 }
 </script>
@@ -39,9 +37,7 @@ const handleLogout = () => {
         <span>科研管理系统</span>
       </div>
       <div class="user-profile">
-        <el-tag type="info" effect="plain" class="user-tag">
-          {{ user.userName || '访客' }} ({{ user.role }})
-        </el-tag>
+        <el-tag type="info" effect="plain" class="user-tag"> {{ userName }} ({{ role }}) </el-tag>
         <el-button type="danger" size="small" plain :icon="SwitchButton" @click="handleLogout">
           退出
         </el-button>

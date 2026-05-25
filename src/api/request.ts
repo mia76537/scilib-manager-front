@@ -1,5 +1,6 @@
 import axios, { type AxiosRequestConfig } from 'axios'
 import router from '@/router'
+import { AuthService } from '@/services/AuthService'
 
 // 创建唯一的实例
 const service = axios.create({
@@ -9,7 +10,7 @@ const service = axios.create({
 
 // 统一的请求拦截器
 service.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem('auth_token')
+  const token = AuthService.getToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -25,7 +26,7 @@ service.interceptors.response.use(
 
     if (response) {
       if (response.status === 401) {
-        sessionStorage.clear()
+        AuthService.clearAuth()
         router.push('/')
       }
       // 可以在这里统一处理不同状态码，减少组件内的判断

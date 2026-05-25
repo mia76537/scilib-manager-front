@@ -1,14 +1,16 @@
 <script setup lang="ts">
-const isFocus = ref(false)
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { loginApi } from '@/api/user'
 import { User, Lock } from '@element-plus/icons-vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { AuthService } from '@/services/AuthService'
+import { refreshAuth } from '@/composables/useAuth'
 
 const router = useRouter()
 const loading = ref(false)
 const loginFormRef = ref<FormInstance>()
+const isFocus = ref(false)
 
 // 表单数据
 const loginForm = reactive({
@@ -41,8 +43,9 @@ const handleLogin = async () => {
 
       // 直接判断 res.token (后端直接返回 token)
       if (res && res.token) {
-        sessionStorage.setItem('auth_token', res.token)
-        sessionStorage.setItem('user_info', JSON.stringify(res.user))
+        AuthService.setToken(res.token)
+        AuthService.setUser(res.user)
+        refreshAuth()
 
         ElMessage.success('登录成功，正在跳转...')
         router.push('/home')

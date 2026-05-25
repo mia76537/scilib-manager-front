@@ -40,7 +40,7 @@ const router = createRouter({
           path: 'users',
           name: 'users',
           component: () => import('../views/home/userManage/UserManage.vue'),
-          meta: { title: '用户管理 - 文献管理系统' },
+          meta: { title: '用户管理 - 文献管理系统', requiredRoles: ['ADMIN', 'MENTOR'] },
         },
         {
           path: 'search',
@@ -52,7 +52,7 @@ const router = createRouter({
           path: 'searchManage',
           name: 'searchManage',
           component: () => import('../views/home/docSearchManage/DocSearchManage.vue'),
-          meta: { title: '搜引管理 - 文献管理系统' },
+          meta: { title: '搜引管理 - 文献管理系统', requiredRoles: ['ADMIN', 'MENTOR', 'STUDENT'] },
         },
         {
           path: 'Account',
@@ -64,7 +64,7 @@ const router = createRouter({
           path: 'AdminDocuments',
           name: 'AdminDocuments',
           component: () => import('../views/home/admindocuments/AdminDocuments.vue'),
-          meta: { title: '全部文献 - 文献管理系统' },
+          meta: { title: '全部文献 - 文献管理系统', requiredRoles: ['ADMIN'] },
         },
       ],
     },

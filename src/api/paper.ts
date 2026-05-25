@@ -1,10 +1,8 @@
-import service from './request' // 引入公共拦截器的实例
+import service from './request'
+import type { UpdatePaperMetadataDTO } from '@/types/paper'
 
 /**
  * 文献 API 模块 — 对齐后端 PaperController.java
- * Paper 实体关键字段（后端 Paper.java，主键 id: Long，自增）：
- *   paperName, paperAuthors, paperTitle, paperSourcePublications,
- *   paperPublicationYear, paperDoi, paperAccessionNumber, paperCitation
  */
 
 /**
@@ -40,7 +38,7 @@ export const downloadPaperApi = (paperId: number, userId: string) => {
  * @param data 包含需要修改的字段（paperName, keyWords, paperTitle, paperAuthors,
  *             paperSourcePublications, paperPublicationYear, paperDoi, paperAccessionNumber 等）
  */
-export const updatePaperMetadata = (id: number, data: any) =>
+export const updatePaperMetadata = (id: number, data: UpdatePaperMetadataDTO) =>
   service.put(`/papers/${id}/metadata`, data)
 
 /** 上传文献（multipart/form-data） */

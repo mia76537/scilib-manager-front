@@ -7,4 +7,7 @@
       "path": "../../scilib-manager",
     },
   ],
+  "settings": {
+    "java.compile.nullAnalysis.mode": "automatic",
+  },
 }

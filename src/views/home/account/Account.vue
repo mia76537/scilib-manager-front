@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { User, Lock, Edit } from '@element-plus/icons-vue'
 import { getMyProfile, updateMyProfile, updatePassword } from '@/api/account'
 import type { UserProfileDTO, PasswordUpdateDTO } from '@/types/user'
+import { useAuth } from '@/composables/useAuth'
+import { AuthService } from '@/services/AuthService'
 
-const storedUser = sessionStorage.getItem('user_info')
-const currentUser = storedUser ? JSON.parse(storedUser) : { role: 'GUEST' }
-
-const isAdmin = computed(() => currentUser.role === 'ADMIN')
+const { isAdmin } = useAuth()
 
 // --- 个人资料逻辑 ---
 const profileForm = ref<UserProfileDTO>({
@@ -36,12 +35,11 @@ const handleUpdateProfile = async () => {
   try {
     await updateMyProfile(profileForm.value)
     ElMessage.success('个人资料更新成功')
-    // 更新后刷新本地存储的用户名（如果有需要）
-    const stored = sessionStorage.getItem('user_info')
-    if (stored) {
-      const user = JSON.parse(stored)
+    // 更新本地存储
+    const user = AuthService.getUser()
+    if (user) {
       user.userName = profileForm.value.userName
-      sessionStorage.setItem('user_info', JSON.stringify(user))
+      AuthService.setUser(user)
     }
   } catch (error) {
     ElMessage.error('更新失败')

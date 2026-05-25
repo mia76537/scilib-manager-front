@@ -1,30 +1,40 @@
 // src/router/guard.ts
 import type { Router } from 'vue-router'
+import { useAuthStore } from '@/stores/authStore'
+import { ElMessage } from 'element-plus'
 
 export function setupGuards(router: Router) {
-  router.beforeEach((to, from, next) => {
-    const userInfo = sessionStorage.getItem('user_info');
-    //检查 auth_token 是否存在
-    const token = sessionStorage.getItem('auth_token');
-    if (to.path !== '/' && !token) {
-    return next('/');
-    }
-    // 逻辑 1: 登录拦截
-    if (to.path !== '/' && !userInfo) {
-      console.warn('未登录，已拦截');
-      return next('/');
+  router.beforeEach((to, _from, next) => {
+    // useAuthStore() 在 beforeEach 回调内调用，此时 Pinia 已安装
+    const authStore = useAuthStore()
+
+    // 未登录 → 只能访问登录页
+    if (!authStore.isAuthenticated) {
+      if (to.path !== '/') {
+        return next('/')
+      }
+      return next()
     }
 
-    // 逻辑 2: 已登录禁止回到登录页
-    if (to.path === '/' && userInfo) {
-      return next('/home');
+    // 已登录 → 禁止回到登录页
+    if (to.path === '/') {
+      return next('/home')
     }
 
-    next();
-  });
+    // 角色权限校验
+    const requiredRoles = to.meta.requiredRoles as string[] | undefined
+    if (requiredRoles && requiredRoles.length > 0) {
+      const userRole = authStore.role
+      if (!requiredRoles.includes(userRole)) {
+        ElMessage.warning('您没有权限访问该页面')
+        return next('/home/overview')
+      }
+    }
+
+    next()
+  })
 
   router.afterEach((to) => {
-    // 逻辑 3: 动态修改页面标题
-    document.title = (to.meta.title as string) || '文献管理系统';
-  });
+    document.title = (to.meta.title as string) || '文献管理系统'
+  })
 }

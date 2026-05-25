@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { HomeFilled } from '@element-plus/icons-vue'
+import { useAuth } from '@/composables/useAuth'
 
-// 从存储中获取用户信息
-const storedUser = sessionStorage.getItem('user_info')
-const user = storedUser ? JSON.parse(storedUser) : { userName: '访客' }
+const { userName } = useAuth()
 
 const currentDate = computed(() => {
   return new Date().toLocaleDateString('zh-CN', {
@@ -21,7 +20,7 @@ const currentDate = computed(() => {
     <el-card class="welcome-card" :body-style="{ padding: '40px' }">
       <div class="welcome-content">
         <div class="welcome-text">
-          <h1>欢迎回来，{{ user.userName }}！</h1>
+          <h1>欢迎回来，{{ userName }}！</h1>
           <p>今天是 {{ currentDate }}，准备好开始工作了吗？</p>
         </div>
         <div class="welcome-icon">
