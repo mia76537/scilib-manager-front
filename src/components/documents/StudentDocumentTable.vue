@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { Search, View, Download, DocumentCopy } from '@element-plus/icons-vue'
+import type { Paper } from '@/types/paper'
 
 defineProps<{
   loading: boolean
   studentNameQuery: string
   studentKeywordQuery: string
-  pagedStudentData: any[]
+  pagedStudentData: Paper[]
   studentCurrentPage: number
   studentTotal: number
 }>()
@@ -15,9 +16,9 @@ const emit = defineEmits<{
   'update:studentKeywordQuery': [value: string]
   search: []
   'update:studentCurrentPage': [value: number]
-  showCitation: [row: any]
+  showCitation: [row: Paper]
   copyCitation: [citation: string]
-  download: [row: any]
+  download: [row: Paper]
 }>()
 </script>
 

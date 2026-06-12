@@ -1,5 +1,11 @@
 import service from './request'
-import type { CreateCitationRequestDTO, CitationResultSubmitData } from '@/types/citation.ts'
+import type {
+  CreateCitationRequestDTO,
+  CitationResultSubmitData,
+  CitationRequestDetail,
+  CitationRequestSummary,
+} from '@/types/citation.ts'
+import type { ApiResponse } from '@/types/api'
 
 /**
  * 查收查引请求 API 模块
@@ -12,7 +18,7 @@ import type { CreateCitationRequestDTO, CitationResultSubmitData } from '@/types
  * 说明：仅需传递 DTO，userId 由后端从 RequestAttribute 获取
  */
 export const createRequest = (data: CreateCitationRequestDTO) =>
-  service.post<any>('/citation-requests', data)
+  service.post<ApiResponse<CitationRequestSummary>>('/citation-requests', data)
 
 /**
  * 2. 推进/更新请求状态
@@ -38,7 +44,7 @@ export const deleteRequest = (serialNumber: string) =>
  * 返回：CitationRequestDetailDTO（继承 CitationRequestSummaryDTO，含全量内容）
  */
 export const getRequestDetail = (serialNumber: string) =>
-  service.get<any>(`/citation-requests/serial/${serialNumber}`)
+  service.get<ApiResponse<CitationRequestDetail>>(`/citation-requests/serial/${serialNumber}`)
 
 /**
  * 5. 动态条件搜索（列表）
@@ -52,7 +58,7 @@ export const getRequests = (params?: {
   status?: string
   serialNumber?: string
   requesterId?: string
-}) => service.get<any[]>('/citation-requests', { params })
+}) => service.get<ApiResponse<CitationRequestSummary[]>>('/citation-requests', { params })
 
 /**
  * 6. 提交检索结果
@@ -65,4 +71,4 @@ export const getRequests = (params?: {
  *   - specificAccessionNumber: 入藏号字符串
  */
 export const submitCitationResults = (serialNumber: string, data: CitationResultSubmitData) =>
-  service.post<any>(`/citation-requests/serial/${serialNumber}/results`, data)
+  service.post<ApiResponse<void>>(`/citation-requests/serial/${serialNumber}/results`, data)

@@ -1,8 +1,16 @@
 <script setup lang="ts">
+import type { CitationRequestDetail } from '@/types/citation'
+
+/** 编辑表单的数据结构 */
+type EditFormData = Record<
+  string,
+  Record<string, { value: number; specificAccessionNumber: string }>
+>
+
 defineProps<{
-  detailData: any
+  detailData: CitationRequestDetail | null
   activeCriteriaColumns: { key: string; label: string }[]
-  editForm: Record<string, any>
+  editForm: EditFormData
   submitLoading: boolean
 }>()
 

@@ -1,19 +1,21 @@
 <script setup lang="ts">
+export interface EditFormData {
+  id: number
+  paperName: string
+  paperTitle: string
+  paperAuthors: string
+  keyWordsRaw: string
+}
+
 defineProps<{
   visible: boolean
   loading: boolean
-  editForm: {
-    id: number
-    paperName: string
-    paperTitle: string
-    paperAuthors: string
-    keyWordsRaw: string
-  }
+  editForm: EditFormData
 }>()
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
-  'update:editForm': [value: any]
+  'update:editForm': [value: EditFormData]
   submit: []
 }>()
 </script>

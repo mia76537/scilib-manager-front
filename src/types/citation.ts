@@ -102,7 +102,19 @@ export interface CitationRequestDetail {
 }
 
 /**
- * 7. 提交检索结果的入参 payload（POST /api/citation-requests/serial/{sn}/results）
+ * 7. 列表摘要（GET /api/citation-requests 返回的每项数据结构）
+ * 对齐后端 CitationRequestSummaryDTO.java
+ */
+export interface CitationRequestSummary {
+  serialNumber: string // 流水号
+  requesterId: string // 申请人 userId
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' // 状态枚举
+  createTime: string // 申请时间
+  updateTime?: string // 最后更新时间
+}
+
+/**
+ * 8. 提交检索结果的入参 payload（POST /api/citation-requests/serial/{sn}/results）
  * 对齐后端 CitationResultSubmitDTO.java
  */
 export interface CitationResultSubmitData {

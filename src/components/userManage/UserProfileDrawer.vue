@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import InterestProfileDisplay from '@/components/InterestProfileDisplay.vue'
+import type { InterestProfileItem } from '@/types/user'
 
 defineProps<{
   visible: boolean
   loading: boolean
-  data: any[]
+  data: InterestProfileItem[]
 }>()
 
 const emit = defineEmits<{

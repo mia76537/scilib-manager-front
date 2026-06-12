@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Search, Delete, View, Promotion } from '@element-plus/icons-vue'
 import { STATUS_MAP } from '@/constants'
+import type { CitationRequestSummary } from '@/types/citation'
 
 defineProps<{
   loading: boolean
-  tableData: any[]
+  tableData: CitationRequestSummary[]
   isAdmin: boolean
 }>()
 

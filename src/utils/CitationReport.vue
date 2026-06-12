@@ -49,12 +49,13 @@
 <script setup lang="ts">
 import html2pdf from 'html2pdf.js'
 import { CRITERIA_LABELS } from '@/constants'
+import type { CitationItemDetail } from '@/types/citation'
 
 interface ReportData {
   serialNumber: string
   requesterId: string
   createTime: string
-  citationItems: any[]
+  citationItems: CitationItemDetail[]
 }
 
 const props = defineProps<{

@@ -28,3 +28,13 @@ export interface PasswordUpdateDTO {
   /** 新密码 */
   newPassword: string
 }
+
+/**
+ * 用户科研兴趣画像数据项
+ * 用于 InterestProfileDisplay 组件和 useUserManageLogic
+ */
+export interface InterestProfileItem {
+  name: string
+  value: number
+  description: string
+}

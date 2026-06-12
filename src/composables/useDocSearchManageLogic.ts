@@ -14,6 +14,10 @@ import {
 import { CRITERIA_LABELS, STATUS_MAP } from '@/constants'
 import { handleApiError } from '@/utils/errorHandler'
 import { MESSAGES } from '@/constants/messages'
+import type { CitationRequestSummary, CitationRequestDetail, CitationItemDetail, CitationResultSubmitEntry } from '@/types/citation'
+
+/** 编辑表单的数据结构：{ [itemId]: { [criteriaKey]: { value, specificAccessionNumber } } } */
+type EditFormData = Record<string, Record<string, { value: number; specificAccessionNumber: string }>>
 
 export function useDocSearchManageLogic() {
   const loading = ref(false)
@@ -22,17 +26,17 @@ export function useDocSearchManageLogic() {
     serialNumber: '',
     requesterId: '',
   })
-  const tableData = ref<any[]>([])
+  const tableData = ref<CitationRequestSummary[]>([])
 
   // --- 详情 ---
   const drawerVisible = ref(false)
-  const detailData = ref<any>(null)
+  const detailData = ref<CitationRequestDetail | null>(null)
   const detailLoading = ref(false)
 
   // --- 结果录入 ---
   const resultDialogVisible = ref(false)
   const submitLoading = ref(false)
-  const editForm = reactive<Record<string, any>>({})
+  const editForm = reactive<EditFormData>({})
 
   // 活动指标列
   const activeCriteriaColumns = computed(() => {
@@ -46,7 +50,7 @@ export function useDocSearchManageLogic() {
   async function loadData(): Promise<void> {
     loading.value = true
     try {
-      const res: any = await getRequests(query)
+      const res = await getRequests(query)
       tableData.value = Array.isArray(res.data) ? res.data : []
     } catch (error) {
       ElMessage.error(handleApiError(error, MESSAGES.CITATION_REQUEST_LOAD_FAILED))
@@ -60,7 +64,7 @@ export function useDocSearchManageLogic() {
     detailLoading.value = true
     drawerVisible.value = true
     try {
-      const res: any = await getRequestDetail(serialNumber)
+      const res = await getRequestDetail(serialNumber)
       detailData.value = res.data
     } catch (error) {
       ElMessage.error(handleApiError(error, MESSAGES.CITATION_DETAIL_LOAD_FAILED))
@@ -72,11 +76,12 @@ export function useDocSearchManageLogic() {
   function openResultEditor(): void {
     if (!detailData.value) return
     Object.keys(editForm).forEach((key) => delete editForm[key])
-    detailData.value.citationItems.forEach((item: any) => {
-      editForm[item.id] = {}
+    detailData.value.citationItems.forEach((item: CitationItemDetail) => {
+      const itemForm: Record<string, { value: number; specificAccessionNumber: string }> = {}
+      editForm[item.id] = itemForm
       activeCriteriaColumns.value.forEach((col) => {
-        const existing = item.results?.find((r: any) => r.criteriaKey === col.key)
-        editForm[item.id][col.key] = {
+        const existing = item.results?.find((r) => r.criteriaKey === col.key)
+        itemForm[col.key] = {
           value: existing?.value || 0,
           specificAccessionNumber: existing?.specificAccessionNumber || '',
         }
@@ -86,19 +91,23 @@ export function useDocSearchManageLogic() {
   }
 
   async function handleSubmitResults(): Promise<void> {
+    if (!detailData.value) return
     submitLoading.value = true
-    const resultsPayload: any[] = []
-    Object.keys(editForm).forEach((itemId) => {
-      Object.keys(editForm[itemId]).forEach((criteriaKey) => {
-        const data = editForm[itemId][criteriaKey]
-        resultsPayload.push({
-          itemId: Number(itemId),
-          criteriaKey,
-          value: data.value,
-          specificAccessionNumber: data.specificAccessionNumber,
+    const resultsPayload: CitationResultSubmitEntry[] = []
+      Object.keys(editForm).forEach((itemId) => {
+        const itemEntry = editForm[itemId]
+        if (!itemEntry) return
+        Object.keys(itemEntry).forEach((criteriaKey) => {
+          const data = itemEntry[criteriaKey]
+          if (!data) return
+          resultsPayload.push({
+            itemId: Number(itemId),
+            criteriaKey,
+            value: data.value,
+            specificAccessionNumber: data.specificAccessionNumber,
+          })
         })
       })
-    })
     try {
       await submitCitationResults(detailData.value.serialNumber, {
         serialNumber: detailData.value.serialNumber,

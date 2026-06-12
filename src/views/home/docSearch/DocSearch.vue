@@ -5,7 +5,9 @@ import 'element-plus/dist/index.css'
 import { User, Search, Document } from '@element-plus/icons-vue'
 import { createRequest } from '@/api/citationRequest'
 import { searchPapers } from '@/api/paper'
+import type { Paper } from '@/types/paper'
 import { CRITERIA_LABELS } from '@/types/CRITERIA_LABELS'
+import { MESSAGES } from '@/constants/messages'
 
 // +定义收录/引用/指标的类型
 interface Criteria {
@@ -178,7 +180,7 @@ const removeItem = (index: number): void => {
 // --- 弹窗相关响应式变量 ---
 const paperDialogVisible = ref(false)
 const searchLoading = ref(false)
-const dbPapers = ref([]) // 存储从数据库查出来的文献
+const dbPapers = ref<Paper[]>([]) // 存储从数据库查出来的文献
 const dbSearchKeyword = ref('') // 弹窗内部的搜索框
 const activeItemIndex = ref<number | null>(null) // 记录当前操作的是表单中第几个条目
 
@@ -194,7 +196,7 @@ const fetchDbPapers = async () => {
   searchLoading.value = true
   try {
     // 直接使用 paper.ts 里的接口，传入关键词（为空则查全量）
-    const res: any = await searchPapers(dbSearchKeyword.value)
+    const res = await searchPapers(dbSearchKeyword.value)
     if (res.code === 200) {
       dbPapers.value = res.data
     }
@@ -204,22 +206,22 @@ const fetchDbPapers = async () => {
 }
 
 // 4. 将 Paper 实体字段映射到 CitationItemDTO 字段
-const handleSelectPaper = (paper: any) => {
+const handleSelectPaper = (paper: Paper) => {
   if (activeItemIndex.value !== null) {
     const target = formData.items[activeItemIndex.value]
     if (!target) return
 
     // 映射逻辑：将 Paper.java 的字段填入 CitationItemDTO 对应的字段
-    target.title = paper.paperTitle
-    target.authors = paper.paperAuthors
-    target.sourcePublications = paper.paperSourcePublications
-    target.publicationYear = paper.paperPublicationYear
-    target.doi = paper.paperDoi
-    target.accessionNumber = paper.paperAccessionNumber
+    target.title = paper.paperTitle ?? ''
+    target.authors = paper.paperAuthors ?? ''
+    target.sourcePublications = paper.paperSourcePublications ?? ''
+    target.publicationYear = paper.paperPublicationYear ?? ''
+    target.doi = paper.paperDoi ?? ''
+    target.accessionNumber = paper.paperAccessionNumber ?? ''
 
     paperDialogVisible.value = false
     dbSearchKeyword.value = '' // 重置搜索词
-    ElMessage.success('文献信息已自动填充')
+    ElMessage.success(MESSAGES.CITATION_AUTO_FILLED)
   }
 }
 
@@ -251,7 +253,7 @@ const submitForm = async () => {
         location.reload()
       }, 1500)
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Submit Error:', error)
   } finally {
     loading.value = false // 关闭加载动画

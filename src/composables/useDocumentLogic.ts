@@ -2,7 +2,7 @@
  * useDocumentLogic — Documents 页面的业务逻辑 composable
  * 封装：个人文献搜索/分页、学生文献搜索/分页（仅导师）、上传/下载/删除/编辑 API 调用
  */
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   searchPapers,
@@ -16,9 +16,11 @@ import {
 } from '@/api/paper'
 import { useAuth } from '@/composables/useAuth'
 import { usePagination } from '@/composables/usePagination'
+import { useDebounce } from '@/composables/useDebounce'
 import { handleApiError } from '@/utils/errorHandler'
 import { MESSAGES } from '@/constants/messages'
 import type { UploadUserFile } from 'element-plus'
+import type { Paper } from '@/types/paper'
 
 export function useDocumentLogic() {
   const { isMentor, userId } = useAuth()
@@ -26,7 +28,8 @@ export function useDocumentLogic() {
   // --- 个人文献 ---
   const loading = ref(false)
   const searchQuery = ref('')
-  const tableData = ref<any[]>([])
+  const debouncedSearchQuery = useDebounce(searchQuery, 300)
+  const tableData = ref<Paper[]>([])
 
   const {
     currentPage,
@@ -39,7 +42,9 @@ export function useDocumentLogic() {
   const studentLoading = ref(false)
   const studentNameQuery = ref('')
   const studentKeywordQuery = ref('')
-  const studentTableData = ref<any[]>([])
+  const debouncedStudentNameQuery = useDebounce(studentNameQuery, 300)
+  const debouncedStudentKeywordQuery = useDebounce(studentKeywordQuery, 300)
+  const studentTableData = ref<Paper[]>([])
 
   const {
     currentPage: studentCurrentPage,
@@ -48,11 +53,22 @@ export function useDocumentLogic() {
     resetPage: resetStudentPage,
   } = usePagination(studentTableData)
 
+  // --- 搜索防抖：监听 debounced 值自动触发搜索 ---
+  watch(debouncedSearchQuery, () => {
+    loadData()
+  })
+
+  watch([debouncedStudentNameQuery, debouncedStudentKeywordQuery], () => {
+    if (isMentor.value) {
+      loadStudentData()
+    }
+  })
+
   // --- 加载个人文献 ---
   async function loadData(): Promise<void> {
     loading.value = true
     try {
-      const res: any = await searchPapers(searchQuery.value)
+      const res = await searchPapers(searchQuery.value)
       tableData.value = res.data ?? []
       resetPersonalPage()
     } catch (error) {
@@ -69,7 +85,7 @@ export function useDocumentLogic() {
     try {
       const hasName = !!studentNameQuery.value.trim()
       const hasKeyword = !!studentKeywordQuery.value.trim()
-      let res: any
+      let res: { data: Paper[] }
 
       if (!hasName && !hasKeyword) {
         res = await getMentorStudentsPapers()
@@ -80,7 +96,7 @@ export function useDocumentLogic() {
       } else {
         res = await searchMentorStudentsPapersByStudent(studentNameQuery.value.trim())
         const kw = studentKeywordQuery.value.trim().toLowerCase()
-        res.data = res.data.filter((paper: any) => {
+        res.data = res.data.filter((paper: Paper) => {
           if (paper.paperName && paper.paperName.toLowerCase().includes(kw)) return true
           if (paper.keyWords && Array.isArray(paper.keyWords)) {
             return paper.keyWords.some((w: string) => w.toLowerCase().includes(kw))
@@ -99,7 +115,7 @@ export function useDocumentLogic() {
   }
 
   // --- 删除 ---
-  async function handleDelete(row: any): Promise<void> {
+  async function handleDelete(row: Paper): Promise<void> {
     try {
       await ElMessageBox.confirm(MESSAGES.PAPER_DELETE_CONFIRM(row.paperName), '警告', {
         type: 'warning',
@@ -141,10 +157,10 @@ export function useDocumentLogic() {
   }
 
   // --- 下载 ---
-  async function handleDownload(row: any): Promise<void> {
+  async function handleDownload(row: Paper): Promise<void> {
     try {
       const response = await downloadPaperApi(row.id, userId.value)
-      const blob = new Blob([response as any])
+      const blob = new Blob([response])
       const link = document.createElement('a')
       link.href = window.URL.createObjectURL(blob)
       link.download = row.paperName || 'download.pdf'
@@ -180,7 +196,7 @@ export function useDocumentLogic() {
   }
 
   // --- 查看引文 ---
-  function showCitation(row: any): void {
+  function showCitation(row: Paper): void {
     ElMessageBox.alert(row.paperCitation || '暂无引文数据', MESSAGES.CITATION_DIALOG_TITLE, {
       confirmButtonText: MESSAGES.CITATION_DIALOG_CLOSE,
     })
@@ -198,9 +214,13 @@ export function useDocumentLogic() {
     keyWordsRaw: '',
   })
 
-  function handleEdit(row: any): void {
+  function handleEdit(row: Paper): void {
     editForm.value = {
-      ...row,
+      id: row.id,
+      paperName: row.paperName,
+      paperTitle: row.paperTitle || '',
+      paperAuthors: row.paperAuthors || '',
+      keyWords: row.keyWords || [],
       keyWordsRaw: row.keyWords ? row.keyWords.join(', ') : '',
     }
     editVisible.value = true

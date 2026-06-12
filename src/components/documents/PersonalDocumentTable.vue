@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Search, Plus, View, DocumentCopy } from '@element-plus/icons-vue'
+import type { Paper } from '@/types/paper'
 
 defineProps<{
   loading: boolean
   searchQuery: string
-  pagedTableData: any[]
+  pagedTableData: Paper[]
   currentPage: number
   total: number
 }>()
@@ -13,11 +14,11 @@ const emit = defineEmits<{
   'update:searchQuery': [value: string]
   search: []
   'update:currentPage': [value: number]
-  showCitation: [row: any]
+  showCitation: [row: Paper]
   copyCitation: [citation: string]
-  download: [row: any]
-  edit: [row: any]
-  delete: [row: any]
+  download: [row: Paper]
+  edit: [row: Paper]
+  delete: [row: Paper]
   uploadClick: []
 }>()
 </script>

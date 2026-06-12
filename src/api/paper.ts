@@ -1,5 +1,6 @@
 import service from './request'
-import type { UpdatePaperMetadataDTO } from '@/types/paper'
+import type { UpdatePaperMetadataDTO, Paper } from '@/types/paper'
+import type { ApiResponse } from '@/types/api'
 
 /**
  * 文献 API 模块 — 对齐后端 PaperController.java
@@ -11,13 +12,13 @@ import type { UpdatePaperMetadataDTO } from '@/types/paper'
  * 返回 Paper 列表
  */
 export const searchPapers = (keyword: string) =>
-  service.get('/papers/search', { params: { keyword } })
+  service.get<ApiResponse<Paper[]>>('/papers/search', { params: { keyword } })
 
 /**
  * 删除文献
  * @param id 文献主键（后端 Paper.id，Long 自增）
  */
-export const deletePaper = (id: number) => service.delete(`/papers/${id}`)
+export const deletePaper = (id: number) => service.delete<void>(`/papers/${id}`)
 
 /**
  * 下载文献
@@ -26,7 +27,7 @@ export const deletePaper = (id: number) => service.delete(`/papers/${id}`)
  * 返回类型：blob（二进制流）
  */
 export const downloadPaperApi = (paperId: number, userId: string) => {
-  return service.get(`/papers/${paperId}/download`, {
+  return service.get<Blob>(`/papers/${paperId}/download`, {
     params: { userId },
     responseType: 'blob', // 必须指定响应类型为 blob
   })
@@ -39,36 +40,37 @@ export const downloadPaperApi = (paperId: number, userId: string) => {
  *             paperSourcePublications, paperPublicationYear, paperDoi, paperAccessionNumber 等）
  */
 export const updatePaperMetadata = (id: number, data: UpdatePaperMetadataDTO) =>
-  service.put(`/papers/${id}/metadata`, data)
+  service.put<void>(`/papers/${id}/metadata`, data)
 
 /** 上传文献（multipart/form-data） */
 export const uploadPaperApi = (formData: FormData) => {
-  return service.post('/papers/upload', formData, {
+  return service.post<void>('/papers/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
 }
 
 /** 管理员：获取所有用户的文献 */
-export const getAllPapersAdmin = () => service.get('/papers/admin/all')
+export const getAllPapersAdmin = () => service.get<ApiResponse<Paper[]>>('/papers/admin/all')
 
 /**
  * 管理员：获取指定用户的文献
  * @param targetUserId 目标用户的 userId（对应 User.userId，String）
  */
 export const getPapersByUserIdAdmin = (targetUserId: string) =>
-  service.get(`/papers/admin/user/${targetUserId}`)
+  service.get<ApiResponse<Paper[]>>(`/papers/admin/user/${targetUserId}`)
 
 /** 导师：获取名下学生的所有文献 */
-export const getMentorStudentsPapers = () => service.get('/papers/mentor/students-papers')
+export const getMentorStudentsPapers = () =>
+  service.get<ApiResponse<Paper[]>>('/papers/mentor/students-papers')
 
 /**
  * 导师：按关键词搜索学生文献
  */
 export const searchMentorStudentsPapersByKeyword = (keyword: string) =>
-  service.get('/papers/mentor/search/keyword', { params: { keyword } })
+  service.get<ApiResponse<Paper[]>>('/papers/mentor/search/keyword', { params: { keyword } })
 
 /**
  * 导师：按学生姓名搜索学生文献
  */
 export const searchMentorStudentsPapersByStudent = (studentName: string) =>
-  service.get('/papers/mentor/search/student', { params: { studentName } })
+  service.get<ApiResponse<Paper[]>>('/papers/mentor/search/student', { params: { studentName } })

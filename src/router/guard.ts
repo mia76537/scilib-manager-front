@@ -2,6 +2,7 @@
 import type { Router } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { ElMessage } from 'element-plus'
+import { MESSAGES } from '@/constants/messages'
 
 export function setupGuards(router: Router) {
   router.beforeEach((to, _from, next) => {
@@ -26,7 +27,7 @@ export function setupGuards(router: Router) {
     if (requiredRoles && requiredRoles.length > 0) {
       const userRole = authStore.role
       if (!requiredRoles.includes(userRole)) {
-        ElMessage.warning('您没有权限访问该页面')
+        ElMessage.warning(MESSAGES.NO_PERMISSION)
         return next('/home/overview')
       }
     }

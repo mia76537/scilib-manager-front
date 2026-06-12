@@ -53,10 +53,10 @@ const handleLogin = async () => {
         // 处理后端返回的状态码非成功的情况
         ElMessage.error(res.message || '登录失败')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       // 如果后端返回 500，会被拦截器拦截并抛出错误
       // error 就是 reject 返回的内容
-      ElMessage.error(error?.message || '登录异常')
+      ElMessage.error(((error as Record<string, unknown>)?.message as string) || '登录异常')
     } finally {
       loading.value = false
     }

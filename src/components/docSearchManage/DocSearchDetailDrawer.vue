@@ -4,9 +4,10 @@ import { Edit, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { CRITERIA_LABELS } from '@/constants'
 import CitationReport from '@/utils/CitationReport.vue'
+import type { CitationRequestDetail } from '@/types/citation'
 
 defineProps<{
-  detailData: any
+  detailData: CitationRequestDetail | null
   detailLoading: boolean
   isAdmin: boolean
   activeCriteriaColumns: { key: string; label: string }[]
@@ -17,7 +18,7 @@ const emit = defineEmits<{
 }>()
 
 // --- PDF 导出 ---
-const pdfReportRef = ref<any>(null)
+const pdfReportRef = ref<InstanceType<typeof CitationReport> | null>(null)
 
 function handleDownloadPDF(): void {
   if (pdfReportRef.value) {

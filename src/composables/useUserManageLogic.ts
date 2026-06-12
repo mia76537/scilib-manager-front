@@ -9,6 +9,7 @@ import { getTargetUserInterests } from '@/api/userinterests'
 import { handleApiError } from '@/utils/errorHandler'
 import { MESSAGES } from '@/constants/messages'
 import { useAuth } from '@/composables/useAuth'
+import type { InterestProfileItem } from '@/types/user'
 
 export interface User {
   userId: string
@@ -17,6 +18,8 @@ export interface User {
   role: 'ADMIN' | 'MENTOR' | 'STUDENT'
   mentorId?: string
 }
+
+export { type InterestProfileItem }
 
 export function useUserManageLogic() {
   const { isAdmin, isMentor } = useAuth()
@@ -58,24 +61,24 @@ export function useUserManageLogic() {
   // --- 画像 ---
   const profileVisible = ref(false)
   const profileLoading = ref(false)
-  const currentTargetData = ref<any[]>([])
+  const currentTargetData = ref<InterestProfileItem[]>([])
 
   // --- 方法 ---
   async function loadData(): Promise<void> {
     loading.value = true
     try {
-      const res: any = await listUsers()
+      const res = await listUsers()
       // 后端直接返回 JSON 数组；若被意外包装（如 Result 对象），此处兜底
       if (Array.isArray(res)) {
         allUsers.value = res
-      } else if (res && Array.isArray(res.data)) {
+      } else if (res && Array.isArray((res as Record<string, unknown>).data)) {
         // 兼容后端返回 Result<List<User>> 的情况
-        allUsers.value = res.data
+        allUsers.value = (res as Record<string, unknown>).data as User[]
       } else {
         console.error('[UserManage] 获取用户列表返回非预期格式:', res)
         allUsers.value = []
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('[UserManage] 获取用户列表失败:', error)
       ElMessage.error(handleApiError(error, MESSAGES.USER_LOAD_FAILED))
     } finally {
@@ -89,7 +92,7 @@ export function useUserManageLogic() {
       userId: '',
       userName: '',
       password: '',
-      role: 'STUDENT',
+      role: 'STUDENT' as const,
       mentorId: '',
     })
     dialogVisible.value = true
@@ -117,7 +120,7 @@ export function useUserManageLogic() {
       }
       dialogVisible.value = false
       await loadData()
-    } catch (error: any) {
+    } catch (error: unknown) {
       ElMessage.error(handleApiError(error, MESSAGES.OPERATION_FAILED))
     } finally {
       submitLoading.value = false
@@ -140,7 +143,7 @@ export function useUserManageLogic() {
       await deleteUser(row.userId)
       ElMessage.success(MESSAGES.USER_DELETE_SUCCESS)
       await loadData()
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('[UserManage] 删除用户失败:', error)
       ElMessage.error(handleApiError(error, MESSAGES.USER_DELETE_FAILED))
     }
@@ -151,8 +154,8 @@ export function useUserManageLogic() {
     profileLoading.value = true
     currentTargetData.value = []
     try {
-      const res: any = await getTargetUserInterests(row.userId)
-      currentTargetData.value = JSON.parse(res.data)
+      const res = await getTargetUserInterests(row.userId)
+      currentTargetData.value = JSON.parse(res.data) as InterestProfileItem[]
     } catch (e) {
       console.error('加载画像失败', e)
     } finally {

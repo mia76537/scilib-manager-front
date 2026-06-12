@@ -30,15 +30,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import * as echarts from 'echarts/core'
-
-interface InterestItem {
-  name: string
-  value: number
-  description: string
-}
+import type { InterestProfileItem } from '@/types/user'
 
 const props = defineProps<{
-  data: InterestItem[]
+  data: InterestProfileItem[]
 }>()
 
 const getTagType = (index: number) => {

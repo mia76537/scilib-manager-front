@@ -3,12 +3,15 @@ import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { View, Search, Download } from '@element-plus/icons-vue'
 import { getAllPapersAdmin, downloadPaperApi } from '@/api/paper'
+import type { Paper } from '@/types/paper'
+import { handleApiError } from '@/utils/errorHandler'
+import { MESSAGES } from '@/constants/messages'
 
 import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/es/components/message/style/css'
 
 const loading = ref(false)
-const tableData = ref([])
+const tableData = ref<Paper[]>([])
 
 // ========== 三个独立搜索字段 ==========
 const searchPaperName = ref('') // 文献名关键词
@@ -17,7 +20,7 @@ const searchUploaderId = ref('') // 上传者ID
 
 // ========== 前端三字段 AND 交集过滤 ==========
 const filteredTableData = computed(() => {
-  return tableData.value.filter((item: any) => {
+  return tableData.value.filter((item: Paper) => {
     // 条件1：文献名包含关键词（留空 = 不限制）
     const matchPaper =
       !searchPaperName.value ||
@@ -43,34 +46,34 @@ const loadAllData = async () => {
   loading.value = true
   try {
     const res = await getAllPapersAdmin()
-    tableData.value = res.data
+    tableData.value = res.data ?? []
   } catch (error) {
-    ElMessage.error('获取全局文献失败，请检查管理员权限')
+    ElMessage.error(handleApiError(error, MESSAGES.ADMIN_PAPER_LOAD_FAILED))
   } finally {
     loading.value = false
   }
 }
 
 // ========== 查看引文 ==========
-const showCitation = (row: any) => {
-  ElMessageBox.alert(row.paperCitation || '暂无引文数据', '文献引文 (GB/T 7714)', {
-    confirmButtonText: '关闭',
+const showCitation = (row: Paper) => {
+  ElMessageBox.alert(row.paperCitation || '暂无引文数据', MESSAGES.CITATION_DIALOG_TITLE, {
+    confirmButtonText: MESSAGES.CITATION_DIALOG_CLOSE,
     customClass: 'citation-box',
   })
 }
 
 // ========== 下载文献（传入文献所有者的 userId） ==========
-const handleDownload = async (row: any) => {
+const handleDownload = async (row: Paper) => {
   try {
     const ownerUserId = row.owner?.userId
     if (!ownerUserId) {
-      ElMessage.error('无法获取文献所有者信息')
+      ElMessage.error(MESSAGES.PAPER_OWNER_NOT_FOUND)
       return
     }
 
     const response = await downloadPaperApi(row.id, ownerUserId)
 
-    const blob = new Blob([response as any])
+    const blob = new Blob([response])
     const link = document.createElement('a')
     link.href = window.URL.createObjectURL(blob)
     link.download = row.paperName || 'download.pdf'
@@ -79,10 +82,9 @@ const handleDownload = async (row: any) => {
     document.body.removeChild(link)
     window.URL.revokeObjectURL(link.href)
 
-    ElMessage.success('开始下载...')
+    ElMessage.success(MESSAGES.PAPER_DOWNLOAD_START)
   } catch (error) {
-    console.error('下载失败', error)
-    ElMessage.error('文件下载失败')
+    ElMessage.error(handleApiError(error, MESSAGES.PAPER_DOWNLOAD_FAILED))
   }
 }
 
