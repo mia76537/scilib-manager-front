@@ -250,9 +250,3 @@ npm run type-check
 
 ---
 
-## Try asking
-
-- How do I add a new feature page to the sidebar menu and create the corresponding route?
-- What's the best way to fetch data from the Spring Boot backend and display it with ECharts?
-- How can I implement a Pinia store for managing research documents across multiple components?
-- What's the role-based access control logic in HomeView.vue, and how do I add a new role (e.g., RESEARCHER)?
